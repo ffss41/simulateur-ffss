@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Chrono from '../../../components/Chrono';
+import GrilleDebriefing from '../../../components/GrilleDebriefing';
 import Journal from '../../../components/Journal';
 import PanneauScenario from '../../../components/PanneauScenario';
 import { trouverScenario } from '../../../lib/scenarios';
@@ -37,6 +38,8 @@ export default function PageAnimateur() {
   const stagiaires = participants.filter((p) => p.role === 'stagiaire');
   const scenario = trouverScenario(session?.scenario_id);
   const acteurChoisi = scenario?.acteurs.find((a) => a.id === role);
+  // Les évaluations du débriefing ne s'affichent pas dans le journal
+  const messagesJournal = evenements.filter((ev) => ev.type !== 'evaluation');
   const debut = trouverDebut(evenements);
   const fin = trouverFin(evenements);
 
@@ -208,7 +211,7 @@ export default function PageAnimateur() {
             </section>
 
             <Journal
-              evenements={evenements}
+              evenements={messagesJournal}
               participants={participants}
               moiId={moiId}
               messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
@@ -275,7 +278,7 @@ export default function PageAnimateur() {
                 <button
                   type="button"
                   onClick={() => exporterJournal(code, evenements, participants)}
-                  disabled={evenements.length === 0}
+                  disabled={messagesJournal.length === 0}
                   className="rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
                 >
                   Télécharger le journal
@@ -285,13 +288,23 @@ export default function PageAnimateur() {
           </div>
 
           {scenario && session && (
-            <PanneauScenario
-              scenario={scenario}
-              sessionId={session.id}
-              moiId={moi.id}
-              stagiaires={stagiaires}
-              evenements={evenements}
-            />
+            <div className="space-y-4">
+              <PanneauScenario
+                scenario={scenario}
+                sessionId={session.id}
+                moiId={moi.id}
+                stagiaires={stagiaires}
+                evenements={evenements}
+              />
+              <GrilleDebriefing
+                code={code}
+                scenario={scenario}
+                sessionId={session.id}
+                moiId={moi.id}
+                evenements={evenements}
+                participants={participants}
+              />
+            </div>
           )}
         </div>
       </div>

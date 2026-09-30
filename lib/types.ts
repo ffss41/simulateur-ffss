@@ -28,7 +28,13 @@ export type ContenuEvenement = {
   destinataire_nom?: string;
   // Identifiant du message du scénario, s'il vient de la chronologie
   injection_id?: string;
+  // Débriefing (visible uniquement par l'animateur) : critère évalué, niveau et commentaire
+  critere_id?: string;
+  niveau?: NiveauCritere | null;
+  commentaire?: string;
 };
+
+export type NiveauCritere = 'acquis' | 'partiel' | 'non_acquis';
 
 export type Evenement = {
   id: number;
@@ -70,6 +76,7 @@ export const TYPES_STAGIAIRE = [
 export const TYPES_SYSTEME = [
   { valeur: 'debut_exercice', libelle: 'Début de l’exercice' },
   { valeur: 'fin_exercice', libelle: 'Fin de l’exercice' },
+  { valeur: 'evaluation', libelle: 'Évaluation' },
 ] as const;
 
 const TOUS_LES_TYPES: readonly { valeur: string; libelle: string }[] = [
