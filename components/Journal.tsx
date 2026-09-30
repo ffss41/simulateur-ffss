@@ -24,11 +24,7 @@ export default function Journal({ evenements, participants, moiId, messageVide, 
   const trouver = (id: string | null) => participants.find((p) => p.id === id);
 
   return (
-    <div
-      ref={zone}
-      className="h-[55vh] overflow-y-auto rounded-lg border border-[#c9d2dc] bg-white"
-      aria-live="polite"
-    >
+    <div ref={zone} className="h-[55vh] overflow-y-auto rounded-lg border border-[#c9d2dc] bg-white" aria-live="polite">
       {evenements.length === 0 ? (
         <p className="p-6 text-[#5b6b7c]">{messageVide}</p>
       ) : (
@@ -60,15 +56,18 @@ export default function Journal({ evenements, participants, moiId, messageVide, 
                   </span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-[#1b2733]">{ev.contenu.texte}</p>
-                {onRepondre && auteur?.role === 'stagiaire' && (
-                  <button
-                    type="button"
-                    onClick={() => onRepondre(ev)}
-                    className="mt-2 rounded-md border border-[#d9480f] px-3 py-1 text-sm font-semibold text-[#d9480f]"
-                  >
-                    Répondre{ev.contenu.destinataire_nom ? ` en tant que ${ev.contenu.destinataire_nom}` : ''}
-                  </button>
-                )}
+                {/* Pas de bouton « Répondre » si le message s'adresse à un autre stagiaire : c'est lui qui répond */}
+                {onRepondre &&
+                  auteur?.role === 'stagiaire' &&
+                  trouver(ev.contenu.destinataire_id)?.role !== 'stagiaire' && (
+                    <button
+                      type="button"
+                      onClick={() => onRepondre(ev)}
+                      className="mt-2 rounded-md border border-[#d9480f] px-3 py-1 text-sm font-semibold text-[#d9480f]"
+                    >
+                      Répondre{ev.contenu.destinataire_nom ? ` en tant que ${ev.contenu.destinataire_nom}` : ''}
+                    </button>
+                  )}
               </li>
             );
           })}

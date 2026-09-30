@@ -13,6 +13,7 @@ import {
   type Scenario,
 } from '../lib/scenario';
 import { verifierScenario } from '../lib/scenarios';
+import { titulaireActeur, titulairesPrincipal } from '../lib/roles';
 import { decrireParticipant, libelleFonction, libelleType } from '../lib/types';
 import type { Evenement, Participant } from '../lib/types';
 
@@ -46,7 +47,8 @@ function heure(iso: string): string {
 
 export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires, evenements }: Props) {
   const [onglet, setOnglet] = useState<Onglet>('chronologie');
-  const [destinataire, setDestinataire] = useState('tous');
+  // « auto » : le stagiaire qui tient le rôle principal (ou tout le monde s'il n'y en a pas)
+  const [destinataire, setDestinataire] = useState('auto');
   const [envoiEnCours, setEnvoiEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -87,15 +89,29 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
     return 'retard';
   }
 
+  const principal = titulairesPrincipal(stagiaires)[0];
+  const destinataireEffectif =
+    destinataire === 'auto' ? (principal?.id ?? null) : destinataire === 'tous' ? null : destinataire;
+
   async function envoyer(idEnvoi: string, injection: Injection, texte: string) {
     setEnvoiEnCours(idEnvoi);
     setErreur(null);
-    const probleme = await envoyerEvenement(sessionId, moiId, injection.type, {
-      texte,
-      destinataire_id: destinataire === 'tous' ? null : destinataire,
-      emetteur_nom: acteur(injection.emetteur)?.nom,
-      injection_id: idEnvoi,
-    });
+    const role = acteur(injection.emetteur);
+    const titulaire = titulaireActeur(injection.emetteur, stagiaires);
+    const probleme = titulaire
+      ? // Rôle tenu par un stagiaire : on lui envoie la situation comme consigne de jeu, à transmettre lui-même
+        await envoyerEvenement(sessionId, moiId, 'information', {
+          texte: `Consigne de jeu (tu tiens le rôle « ${role?.nom ?? injection.emetteur} ») : voici ce que tu constates ou dois transmettre. Fais-le avec tes propres mots.\n« ${texte} »`,
+          destinataire_id: titulaire.id,
+          emetteur_nom: 'Direction de l’exercice',
+          injection_id: idEnvoi,
+        })
+      : await envoyerEvenement(sessionId, moiId, injection.type, {
+          texte,
+          destinataire_id: destinataireEffectif,
+          emetteur_nom: role?.nom,
+          injection_id: idEnvoi,
+        });
     if (probleme) setErreur(probleme);
     setEnvoiEnCours(null);
   }
@@ -148,6 +164,9 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                 value={destinataire}
                 onChange={(e) => setDestinataire(e.target.value)}
               >
+                <option value="auto">
+                  {principal ? `Automatique : ${decrireParticipant(principal)}` : 'Automatique : tous les stagiaires'}
+                </option>
                 <option value="tous">Tous les stagiaires</option>
                 {stagiaires.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -155,6 +174,9 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                   </option>
                 ))}
               </select>
+              <span className="mt-1 block text-xs text-[#5b6b7c]">
+                Les messages d’un rôle tenu par un stagiaire lui sont envoyés comme consigne de jeu.
+              </span>
             </label>
 
             {erreur && <p className="text-sm text-[#c92a2a]">{erreur}</p>}
@@ -196,6 +218,7 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                 const relanceLe = envoisParInjection.get(idRelance);
                 const v = victime(inj.victime);
                 const relance = inj.siPasDeReaction;
+                const titulaire = titulaireActeur(inj.emetteur, stagiaires);
                 const etat = situation(inj);
                 const relanceEchue = relancesEchues.some((r) => r.id === inj.id);
                 const styleCarte =
@@ -225,6 +248,11 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                           T+{inj.minute}
                         </span>
                         {acteur(inj.emetteur)?.nom ?? inj.emetteur}
+                        {titulaire && (
+                          <span className="ml-2 rounded bg-[#e5d9f2] px-2 py-0.5 text-xs font-semibold text-[#5f3dc4]">
+                            Rôle tenu par {titulaire.pseudo}
+                          </span>
+                        )}
                       </p>
                       <span className="text-xs text-[#5b6b7c]">
                         {libelleType(inj.type)}
@@ -256,7 +284,11 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                           disabled={envoiEnCours !== null}
                           className="rounded-md bg-[#d9480f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                         >
-                          {envoiEnCours === inj.id ? 'Envoi…' : 'Envoyer'}
+                          {envoiEnCours === inj.id
+                            ? 'Envoi…'
+                            : titulaire
+                              ? `Envoyer à ${titulaire.pseudo} (consigne)`
+                              : 'Envoyer'}
                         </button>
                       )}
                       {etat === 'a_venir' && ecoule !== null && (
