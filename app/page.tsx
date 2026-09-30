@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { seDeconnecter, useConnexion } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { FONCTIONS, cleStockage, libelleFonction } from '../lib/types';
 import { SCENARIOS, trouverScenario } from '../lib/scenarios';
@@ -25,6 +27,7 @@ const bouton =
 
 export default function Accueil() {
   const router = useRouter();
+  const connexion = useConnexion();
 
   const [pseudoAnimateur, setPseudoAnimateur] = useState('');
   const [scenarioId, setScenarioId] = useState('');
@@ -82,6 +85,11 @@ export default function Accueil() {
       setErreur('Indique ton nom pour créer l’exercice.');
       return;
     }
+    const compte = connexion.utilisateur;
+    if (!compte || !connexion.estAnimateur) {
+      setErreur('Connecte-toi avec ton compte formateur pour créer un exercice.');
+      return;
+    }
     setEnCours(true);
     setErreur(null);
 
@@ -91,7 +99,7 @@ export default function Accueil() {
       for (let essai = 0; essai < 5 && !session; essai++) {
         const { data, error } = await supabase
           .from('sim_sessions')
-          .insert({ code: genererCode(), scenario_id: scenarioId || null })
+          .insert({ code: genererCode(), scenario_id: scenarioId || null, animateur_user_id: compte.id })
           .select('id, code')
           .single();
         if (!error) session = data;
@@ -101,7 +109,7 @@ export default function Accueil() {
 
       const { data: moi, error } = await supabase
         .from('sim_participants')
-        .insert({ session_id: session.id, pseudo, role: 'animateur', fonction: null })
+        .insert({ session_id: session.id, pseudo, role: 'animateur', fonction: null, user_id: compte.id })
         .select('id')
         .single();
       if (error) throw error;
@@ -255,41 +263,72 @@ export default function Accueil() {
             </button>
           </form>
 
-          <form onSubmit={creerExercice} className="space-y-4 rounded-lg bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-semibold">Animer un exercice</h2>
-            <p className="text-sm text-[#5b6b7c]">
-              Tu obtiens un code à communiquer aux stagiaires, puis tu pilotes l’exercice depuis ton écran.
-            </p>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Ton nom</span>
-              <input
-                className={champ}
-                value={pseudoAnimateur}
-                onChange={(e) => setPseudoAnimateur(e.target.value)}
-                maxLength={40}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Scénario</span>
-              <select className={champ} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
-                <option value="">Exercice libre (sans scénario)</option>
-                {SCENARIOS.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.titre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {scenarioChoisi && (
-              <p className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm text-[#5b6b7c]">
-                Pour : {libelleFonction(scenarioChoisi.fonction)}. Niveau :{' '}
-                {LIBELLES_DIFFICULTE[scenarioChoisi.difficulte]}. Durée : {scenarioChoisi.dureeMinutes} min.
+          {connexion.chargement ? (
+            <div className="rounded-lg bg-white p-6 text-[#5b6b7c] shadow-sm">Vérification de la connexion…</div>
+          ) : !connexion.utilisateur || !connexion.estAnimateur ? (
+            <div className="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-semibold">Animer un exercice</h2>
+              <p className="text-sm text-[#5b6b7c]">
+                Réservé aux formateurs : connecte-toi avec ton compte du logiciel de gestion des formations.
               </p>
-            )}
-            <button type="submit" disabled={enCours} className={`${bouton} bg-[#d9480f] focus:ring-[#d9480f]`}>
-              Créer l’exercice
-            </button>
-          </form>
+              {connexion.utilisateur && (
+                <p className="rounded-md border border-[#d9480f] bg-[#fff4ec] px-3 py-2 text-sm">
+                  Le compte {connexion.utilisateur.email} n’a pas le rôle de formateur.{' '}
+                  <button type="button" onClick={() => seDeconnecter()} className="font-semibold underline">
+                    Se déconnecter
+                  </button>
+                </p>
+              )}
+              <Link
+                href="/connexion"
+                className="block w-full rounded-md bg-[#d9480f] px-4 py-2.5 text-center font-semibold text-white"
+              >
+                Se connecter
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={creerExercice} className="space-y-4 rounded-lg bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-semibold">Animer un exercice</h2>
+              <p className="text-sm text-[#5b6b7c]">
+                Connecté : {connexion.utilisateur.email} ·{' '}
+                <button type="button" onClick={() => seDeconnecter()} className="underline">
+                  Se déconnecter
+                </button>
+              </p>
+              <p className="text-sm text-[#5b6b7c]">
+                Tu obtiens un code à communiquer aux stagiaires, puis tu pilotes l’exercice depuis ton écran.
+              </p>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Ton nom</span>
+                <input
+                  className={champ}
+                  value={pseudoAnimateur}
+                  onChange={(e) => setPseudoAnimateur(e.target.value)}
+                  maxLength={40}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Scénario</span>
+                <select className={champ} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
+                  <option value="">Exercice libre (sans scénario)</option>
+                  {SCENARIOS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.titre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {scenarioChoisi && (
+                <p className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm text-[#5b6b7c]">
+                  Pour : {libelleFonction(scenarioChoisi.fonction)}. Niveau :{' '}
+                  {LIBELLES_DIFFICULTE[scenarioChoisi.difficulte]}. Durée : {scenarioChoisi.dureeMinutes} min.
+                </p>
+              )}
+              <button type="submit" disabled={enCours} className={`${bouton} bg-[#d9480f] focus:ring-[#d9480f]`}>
+                Créer l’exercice
+              </button>
+            </form>
+          )}
         </div>
 
         <p className="mt-8 text-sm text-[#5b6b7c]">

@@ -13,6 +13,7 @@ import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
 import { trouverDebut, trouverFin } from '../../../lib/deroule';
+import { useConnexion } from '../../../lib/auth';
 import { TYPES_ANIMATEUR, decrireParticipant, libelleRole } from '../../../lib/types';
 import type { Evenement } from '../../../lib/types';
 
@@ -24,7 +25,8 @@ export default function PageAnimateur() {
   const code = (params?.code ?? '').toUpperCase();
 
   const { session, participants, evenements, erreur, chargement } = useExercice(code);
-  const moiId = useMoiId(code);
+  const moiLocal = useMoiId(code);
+  const connexion = useConnexion();
 
   const [destinataire, setDestinataire] = useState('tous');
   const [role, setRole] = useState('');
@@ -35,7 +37,13 @@ export default function PageAnimateur() {
   const [pilotage, setPilotage] = useState(false);
   const zoneMessage = useRef<HTMLTextAreaElement>(null);
 
-  const moi = participants.find((p) => p.id === moiId);
+  // L'animateur est retrouvé grâce à son compte (depuis n'importe quel ordinateur),
+  // ou, pour les anciens exercices, grâce à la mémoire du navigateur
+  const compteId = connexion.utilisateur?.id;
+  const moi =
+    participants.find((p) => p.role === 'animateur' && compteId && p.user_id === compteId) ??
+    participants.find((p) => p.id === moiLocal);
+  const moiId = moi?.id ?? null;
   const stagiaires = participants.filter((p) => p.role === 'stagiaire');
   const scenario = trouverScenario(session?.scenario_id);
   const acteurChoisi = scenario?.acteurs.find((a) => a.id === role);
@@ -102,8 +110,19 @@ export default function PageAnimateur() {
     setEnvoi(false);
   }
 
-  if (chargement) {
+  if (chargement || connexion.chargement) {
     return <main className="min-h-screen bg-[#eef1f4] p-8 text-[#5b6b7c]">Chargement de l’exercice…</main>;
+  }
+
+  if (!connexion.utilisateur || !connexion.estAnimateur) {
+    return (
+      <main className="min-h-screen bg-[#eef1f4] p-8 text-[#1b2733]">
+        <p>Cet écran est réservé aux formateurs connectés.</p>
+        <Link href="/connexion" className="mt-4 inline-block font-semibold underline">
+          Se connecter
+        </Link>
+      </main>
+    );
   }
 
   if (erreur && !session) {
@@ -120,7 +139,7 @@ export default function PageAnimateur() {
   if (!moi || moi.role !== 'animateur') {
     return (
       <main className="min-h-screen bg-[#eef1f4] p-8 text-[#1b2733]">
-        <p>Cet écran est réservé à l’animateur qui a créé l’exercice, depuis le navigateur utilisé pour le créer.</p>
+        <p>Cet exercice a été créé par un autre formateur : seul lui peut l’animer.</p>
         <Link href="/" className="mt-4 inline-block underline">
           Retour à l’accueil
         </Link>

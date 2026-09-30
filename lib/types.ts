@@ -6,6 +6,8 @@ export type Session = {
   statut: 'en_preparation' | 'en_cours' | 'terminee';
   // null = exercice libre, sans scénario
   scenario_id: string | null;
+  // Compte du formateur qui a créé l'exercice
+  animateur_user_id: string | null;
   cree_le: string;
 };
 
@@ -19,6 +21,8 @@ export type Participant = {
   acteur_id: string | null;
   // Nom affiché de ce rôle (ex. « Chef de l’Équipe 2 »), null pour le rôle principal
   role_libelle: string | null;
+  // Compte du formateur (animateur uniquement) ; null pour les stagiaires
+  user_id: string | null;
   rejoint_le: string;
 };
 
