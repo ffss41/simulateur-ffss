@@ -15,7 +15,9 @@ export function exporterJournal(code: string, evenements: Evenement[], participa
     'Déroulé :',
     ...evenements.map((ev) => {
       const heure = new Date(ev.cree_le).toLocaleTimeString('fr-FR');
-      const auteur = decrireParticipant(trouver(ev.auteur_id));
+      const auteur = ev.contenu.emetteur_nom
+        ? `${ev.contenu.emetteur_nom} (joué par l’animateur)`
+        : decrireParticipant(trouver(ev.auteur_id));
       const destinataire = ev.contenu.destinataire_id
         ? decrireParticipant(trouver(ev.contenu.destinataire_id))
         : 'Tous';

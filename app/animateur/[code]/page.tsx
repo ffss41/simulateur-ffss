@@ -5,6 +5,8 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Journal from '../../../components/Journal';
+import PanneauScenario from '../../../components/PanneauScenario';
+import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
 import { TYPES_ANIMATEUR, decrireParticipant, libelleFonction } from '../../../lib/types';
@@ -20,6 +22,7 @@ export default function PageAnimateur() {
   const moiId = useMoiId(code);
 
   const [destinataire, setDestinataire] = useState('tous');
+  const [role, setRole] = useState('');
   const [type, setType] = useState<string>(TYPES_ANIMATEUR[0].valeur);
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -27,6 +30,8 @@ export default function PageAnimateur() {
 
   const moi = participants.find((p) => p.id === moiId);
   const stagiaires = participants.filter((p) => p.role === 'stagiaire');
+  const scenario = trouverScenario(session?.scenario_id);
+  const acteurChoisi = scenario?.acteurs.find((a) => a.id === role);
 
   async function envoyer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,6 +41,7 @@ export default function PageAnimateur() {
     const probleme = await envoyerEvenement(session.id, moi.id, type, {
       texte: texte.trim(),
       destinataire_id: destinataire === 'tous' ? null : destinataire,
+      emetteur_nom: acteurChoisi?.nom,
     });
     if (probleme) setErreurEnvoi(probleme);
     else setTexte('');
@@ -70,11 +76,11 @@ export default function PageAnimateur() {
 
   return (
     <main className="min-h-screen bg-[#eef1f4] px-4 py-6 text-[#1b2733]">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm text-[#5b6b7c]">Animation : {moi.pseudo}</p>
-            <h1 className="text-2xl font-bold">Exercice en cours</h1>
+            <h1 className="text-2xl font-bold">{scenario ? scenario.titre : 'Exercice libre'}</h1>
           </div>
           <div className="rounded-lg bg-[#1d3a5f] px-5 py-3 text-white">
             <p className="text-sm opacity-80">Code à donner aux stagiaires</p>
@@ -84,8 +90,15 @@ export default function PageAnimateur() {
 
         {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
-          <aside className="space-y-4">
+        {session?.scenario_id && !scenario && (
+          <p className="mt-4 rounded-md border border-[#d9480f] bg-[#fff4ec] px-4 py-3">
+            Le scénario « {session.scenario_id} » est introuvable dans cette version du logiciel. L’exercice
+            continue en mode libre.
+          </p>
+        )}
+
+        <div className={`mt-6 grid gap-6 ${scenario ? 'xl:grid-cols-2' : ''}`}>
+          <div className="space-y-4">
             <section className="rounded-lg bg-white p-4 shadow-sm">
               <h2 className="font-semibold">Stagiaires connectés ({stagiaires.length})</h2>
               {stagiaires.length === 0 ? (
@@ -93,7 +106,7 @@ export default function PageAnimateur() {
                   Personne pour l’instant. Communique le code {code} aux stagiaires.
                 </p>
               ) : (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
                   {stagiaires.map((s) => (
                     <li key={s.id}>
                       <p className="font-medium">{s.pseudo}</p>
@@ -104,17 +117,6 @@ export default function PageAnimateur() {
               )}
             </section>
 
-            <button
-              type="button"
-              onClick={() => exporterJournal(code, evenements, participants)}
-              disabled={evenements.length === 0}
-              className="w-full rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
-            >
-              Télécharger le journal
-            </button>
-          </aside>
-
-          <section className="space-y-4">
             <Journal
               evenements={evenements}
               participants={participants}
@@ -123,7 +125,21 @@ export default function PageAnimateur() {
             />
 
             <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <h2 className="font-semibold">Message libre</h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {scenario && (
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Parler en tant que</span>
+                    <select className={champ} value={role} onChange={(e) => setRole(e.target.value)}>
+                      <option value="">Animateur (moi)</option>
+                      {scenario.acteurs.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.nom}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-1 block text-sm font-medium">Destinataire</span>
                   <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
@@ -156,15 +172,35 @@ export default function PageAnimateur() {
                 />
               </label>
               {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
-              <button
-                type="submit"
-                disabled={envoi || !texte.trim()}
-                className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
-              >
-                Envoyer
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="submit"
+                  disabled={envoi || !texte.trim()}
+                  className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
+                >
+                  Envoyer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exporterJournal(code, evenements, participants)}
+                  disabled={evenements.length === 0}
+                  className="rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
+                >
+                  Télécharger le journal
+                </button>
+              </div>
             </form>
-          </section>
+          </div>
+
+          {scenario && session && (
+            <PanneauScenario
+              scenario={scenario}
+              sessionId={session.id}
+              moiId={moi.id}
+              stagiaires={stagiaires}
+              evenements={evenements}
+            />
+          )}
         </div>
       </div>
     </main>

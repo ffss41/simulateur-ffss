@@ -1,0 +1,180 @@
+/**
+ * Format d'un scénario d'exercice.
+ * Chaque scénario suit exactement cette structure en 6 blocs.
+ */
+import type { Dimensionnement } from './dimensionnement';
+import type { Fonction } from './types';
+
+/* ---------- Bloc 1 : fiche d'identité (directement dans Scenario) ---------- */
+
+export type Difficulte = 1 | 2 | 3;
+
+export const LIBELLES_DIFFICULTE: Record<Difficulte, string> = {
+  1: 'Découverte',
+  2: 'Intermédiaire',
+  3: 'Confirmé',
+};
+
+/* ---------- Bloc 2 : ordre de mission ---------- */
+
+export type OrdreMission = {
+  /** Ex. : « Fête votive de Saint-Gervais » */
+  evenement: string;
+  lieu: string;
+  /** Ex. : « Samedi 14h00 – 23h00 » */
+  horaires: string;
+  /** Données de la grille d'évaluation des risques */
+  dimensionnement: Dimensionnement;
+  /** Consignes particulières données au responsable */
+  consignes: string[];
+};
+
+/* ---------- Bloc 3 : moyens ---------- */
+
+export type TypeMoyen =
+  | 'secteur'
+  | 'poste'
+  | 'equipe'
+  | 'binome'
+  | 'vpsp'
+  | 'lat'
+  | 'autre';
+
+export const LIBELLES_TYPE_MOYEN: Record<TypeMoyen, string> = {
+  secteur: 'Secteur',
+  poste: 'Poste de secours',
+  equipe: 'Équipe',
+  binome: 'Binôme',
+  vpsp: 'VPSP',
+  lat: 'LAT',
+  autre: 'Autre',
+};
+
+export type Moyen = {
+  /** Identifiant unique dans le scénario, ex. « eq2 » */
+  id: string;
+  /** Indicatif radio, ex. « Équipe 2 » */
+  indicatif: string;
+  type: TypeMoyen;
+  /** Ex. : « 1 chef d'équipe + 3 équipiers, lot C » */
+  description?: string;
+  /** id du moyen auquel celui-ci est rattaché (ex. une équipe rattachée à un poste) */
+  rattachement?: string;
+};
+
+/* ---------- Bloc 4 : rôles joués par l'animateur ---------- */
+
+export type TypeActeur =
+  | 'subordonne'
+  | 'superieur'
+  | 'organisateur'
+  | 'samu'
+  | 'pompiers'
+  | 'temoin'
+  | 'autre';
+
+export const LIBELLES_TYPE_ACTEUR: Record<TypeActeur, string> = {
+  subordonne: 'Subordonné',
+  superieur: 'Échelon supérieur',
+  organisateur: 'Organisateur',
+  samu: 'SAMU',
+  pompiers: 'Sapeurs-pompiers',
+  temoin: 'Témoin / public',
+  autre: 'Autre',
+};
+
+export type Acteur = {
+  id: string;
+  /** Ex. : « Équipe 2 », « Régulation SAMU 41 », « M. Martin, organisateur » */
+  nom: string;
+  type: TypeActeur;
+};
+
+/* ---------- Bloc 6 : fiches victimes ---------- */
+
+export type CouleurReperage = 'vert' | 'jaune' | 'rouge' | 'noir';
+
+export type EvolutionVictime = {
+  /** Minutes après la découverte de la victime */
+  apresMinutes: number;
+  /** Ce qui se passe si rien n'est fait (ou ce qui évolue naturellement) */
+  description: string;
+};
+
+export type Victime = {
+  id: string;
+  /** Ex. : « Homme au sol près de la buvette » */
+  libelle: string;
+  age?: number;
+  sexe?: 'homme' | 'femme';
+  gravite: CouleurReperage;
+  /** Bilan à donner quand l'équipe le demande (logique des 4 regards du PSE) */
+  bilan: string;
+  evolution: EvolutionVictime[];
+  /** Ce qu'on attend de la chaîne de commandement pour cette victime */
+  conduiteAttendue: string;
+};
+
+/* ---------- Bloc 5 : chronologie des événements ---------- */
+
+export type TypeInjection = 'message_radio' | 'evenement' | 'information';
+
+export type SiPasDeReaction = {
+  /** Délai en minutes après l'envoi du message */
+  delaiMinutes: number;
+  /** Message à envoyer si le stagiaire n'a pas réagi */
+  message: string;
+};
+
+export type Injection = {
+  id: string;
+  /** Moment prévu, en minutes depuis le début de l'exercice (T+) */
+  minute: number;
+  /** id de l'acteur qui parle */
+  emetteur: string;
+  type: TypeInjection;
+  /** Le texte envoyé au stagiaire */
+  message: string;
+  /** id de la victime concernée, le cas échéant */
+  victime?: string;
+  /** Ce qu'on attend du stagiaire (visible uniquement par l'animateur) */
+  reactionAttendue?: string;
+  /** Relance à prévoir si le stagiaire ne réagit pas */
+  siPasDeReaction?: SiPasDeReaction;
+};
+
+/* ---------- Grille de débriefing ---------- */
+
+export type Critere = {
+  id: string;
+  /** Ex. : « A alerté le SAMU pour la victime en détresse vitale » */
+  libelle: string;
+  /** Délai attendu en minutes, le cas échéant */
+  delaiMinutes?: number;
+};
+
+/* ---------- Le scénario complet ---------- */
+
+export type Scenario = {
+  /* Bloc 1 : fiche d'identité */
+  id: string;
+  titre: string;
+  fonction: Fonction;
+  difficulte: Difficulte;
+  dureeMinutes: number;
+  objectifs: string[];
+
+  /* Bloc 2 */
+  ordreMission: OrdreMission;
+  /* Bloc 3 */
+  moyens: Moyen[];
+  /* Bloc 4 */
+  acteurs: Acteur[];
+  /* Bloc 5 */
+  chronologie: Injection[];
+  /* Bloc 6 */
+  victimes: Victime[];
+
+  /* Débriefing */
+  criteres: Critere[];
+};

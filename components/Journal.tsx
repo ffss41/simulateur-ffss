@@ -51,7 +51,7 @@ export default function Journal({ evenements, participants, moiId, messageVide }
                     {new Date(ev.cree_le).toLocaleTimeString('fr-FR')}
                   </time>
                   <span>
-                    {deMoi ? 'Moi' : decrireParticipant(auteur)} à {destinataire}
+                    {ev.contenu.emetteur_nom ?? (deMoi ? 'Moi' : decrireParticipant(auteur))} à {destinataire}
                   </span>
                   <span className="rounded bg-[#e3e8ee] px-2 py-0.5 text-xs text-[#1b2733]">
                     {libelleType(ev.type)}

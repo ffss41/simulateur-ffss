@@ -4,6 +4,8 @@ export type Session = {
   id: string;
   code: string;
   statut: 'en_preparation' | 'en_cours' | 'terminee';
+  // null = exercice libre, sans scénario
+  scenario_id: string | null;
   cree_le: string;
 };
 
@@ -20,6 +22,10 @@ export type ContenuEvenement = {
   texte: string;
   // null = destiné à tout le monde
   destinataire_id: string | null;
+  // Rôle joué par l'animateur (ex. « Régulation SAMU 41 »), s'il y en a un
+  emetteur_nom?: string;
+  // Identifiant du message du scénario, s'il vient de la chronologie
+  injection_id?: string;
 };
 
 export type Evenement = {
@@ -36,9 +42,11 @@ export const FONCTIONS = [
   { valeur: 'chef_poste', libelle: 'Chef de poste' },
   { valeur: 'chef_secteur', libelle: 'Chef de secteur' },
   { valeur: 'chef_dispositif', libelle: 'Chef de dispositif' },
-  { valeur: 'responsable_inter_associatif', libelle: 'Responsable inter-associatif' },
+  { valeur: 'coordinateur_inter_associatif', libelle: 'Coordinateur inter-associatif' },
   { valeur: 'dds', libelle: 'Directeur départemental des secours' },
 ] as const;
+
+export type Fonction = (typeof FONCTIONS)[number]['valeur'];
 
 // Ce que l'animateur peut envoyer
 export const TYPES_ANIMATEUR = [

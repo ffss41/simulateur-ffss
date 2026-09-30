@@ -4,7 +4,9 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
-import { FONCTIONS, cleStockage } from '../lib/types';
+import { FONCTIONS, cleStockage, libelleFonction } from '../lib/types';
+import { SCENARIOS } from '../lib/scenarios';
+import { LIBELLES_DIFFICULTE } from '../lib/scenario';
 
 // Pas de 0/O ni de 1/I pour éviter les confusions à l'oral
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -24,11 +26,14 @@ export default function Accueil() {
   const router = useRouter();
 
   const [pseudoAnimateur, setPseudoAnimateur] = useState('');
+  const [scenarioId, setScenarioId] = useState('');
   const [code, setCode] = useState('');
   const [pseudoStagiaire, setPseudoStagiaire] = useState('');
   const [fonction, setFonction] = useState<string>('chef_poste');
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  const scenarioChoisi = SCENARIOS.find((s) => s.id === scenarioId);
 
   async function creerExercice(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,7 +51,7 @@ export default function Accueil() {
       for (let essai = 0; essai < 5 && !session; essai++) {
         const { data, error } = await supabase
           .from('sim_sessions')
-          .insert({ code: genererCode() })
+          .insert({ code: genererCode(), scenario_id: scenarioId || null })
           .select('id, code')
           .single();
         if (!error) session = data;
@@ -175,6 +180,23 @@ export default function Accueil() {
                 maxLength={40}
               />
             </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Scénario</span>
+              <select className={champ} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
+                <option value="">Exercice libre (sans scénario)</option>
+                {SCENARIOS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.titre}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {scenarioChoisi && (
+              <p className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm text-[#5b6b7c]">
+                Pour : {libelleFonction(scenarioChoisi.fonction)}. Niveau :{' '}
+                {LIBELLES_DIFFICULTE[scenarioChoisi.difficulte]}. Durée : {scenarioChoisi.dureeMinutes} min.
+              </p>
+            )}
             <button type="submit" disabled={enCours} className={`${bouton} bg-[#d9480f] focus:ring-[#d9480f]`}>
               Créer l’exercice
             </button>
