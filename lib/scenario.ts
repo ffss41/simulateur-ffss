@@ -31,14 +31,7 @@ export type OrdreMission = {
 
 /* ---------- Bloc 3 : moyens ---------- */
 
-export type TypeMoyen =
-  | 'secteur'
-  | 'poste'
-  | 'equipe'
-  | 'binome'
-  | 'vpsp'
-  | 'lat'
-  | 'autre';
+export type TypeMoyen = 'secteur' | 'poste' | 'equipe' | 'binome' | 'vpsp' | 'lat' | 'autre';
 
 export const LIBELLES_TYPE_MOYEN: Record<TypeMoyen, string> = {
   secteur: 'Secteur',
@@ -64,14 +57,7 @@ export type Moyen = {
 
 /* ---------- Bloc 4 : rôles joués par l'animateur ---------- */
 
-export type TypeActeur =
-  | 'subordonne'
-  | 'superieur'
-  | 'organisateur'
-  | 'samu'
-  | 'pompiers'
-  | 'temoin'
-  | 'autre';
+export type TypeActeur = 'subordonne' | 'superieur' | 'organisateur' | 'samu' | 'pompiers' | 'temoin' | 'autre';
 
 export const LIBELLES_TYPE_ACTEUR: Record<TypeActeur, string> = {
   subordonne: 'Subordonné',
@@ -153,6 +139,47 @@ export type Critere = {
   delaiMinutes?: number;
 };
 
+/* ---------- Plan schématique du site (facultatif) ---------- */
+
+/** Coordonnées sur le plan, en « points » : (0, 0) est le coin en haut à gauche. */
+export type Position = { x: number; y: number };
+
+export type StyleZone =
+  'herbe' | 'terrain' | 'batiment' | 'route' | 'parking' | 'attraction' | 'scene' | 'danger' | 'eau';
+
+type ZoneCommune = {
+  id: string;
+  libelle?: string;
+  style: StyleZone;
+  /** Où écrire le nom de la zone (au centre par défaut) */
+  libelleEn?: 'centre' | 'haut';
+};
+
+export type ZonePlan =
+  | (ZoneCommune & { forme: 'rect'; x: number; y: number; largeur: number; hauteur: number })
+  | (ZoneCommune & { forme: 'cercle'; x: number; y: number; rayon: number });
+
+export type Repere = {
+  id: string;
+  libelle: string;
+  position: Position;
+};
+
+export type PlanScenario = {
+  /** Taille du plan en points (le plan s'adapte ensuite à l'écran) */
+  largeur: number;
+  hauteur: number;
+  zones: ZonePlan[];
+  /** Points de repère fixes : entrées, accès… */
+  reperes: Repere[];
+  /** Position de base de chaque moyen (clé = id du moyen) */
+  positionsMoyens: Record<string, Position>;
+  /** Lieu de chaque victime (clé = id de la victime) */
+  positionsVictimes: Record<string, Position>;
+  /** Où se placent les moyens partis en évacuation */
+  pointEvacuation: Position;
+};
+
 /* ---------- Le scénario complet ---------- */
 
 export type Scenario = {
@@ -177,4 +204,7 @@ export type Scenario = {
 
   /* Débriefing */
   criteres: Critere[];
+
+  /* Plan schématique du site (facultatif) */
+  plan?: PlanScenario;
 };

@@ -1,12 +1,14 @@
 import type { Scenario } from '../scenario';
+import { planFeteVotive } from '../plans/fete-votive';
 import { feteVotiveChefPoste } from './fete-votive-chef-poste';
 
 /**
  * Catalogue de tous les scénarios disponibles.
  * Pour ajouter un scénario : créer son fichier dans ce dossier,
  * l'importer ci-dessus, puis l'ajouter dans la liste ci-dessous.
+ * Si le scénario a un plan (dossier lib/plans), on l'associe ici.
  */
-export const SCENARIOS: Scenario[] = [feteVotiveChefPoste];
+export const SCENARIOS: Scenario[] = [{ ...feteVotiveChefPoste, plan: planFeteVotive }];
 
 export function trouverScenario(id: string | null | undefined): Scenario | undefined {
   if (!id) return undefined;
@@ -28,11 +30,26 @@ export function verifierScenario(s: Scenario): string[] {
     }
   };
 
-  doublons(s.moyens.map((m) => m.id), 'Moyens');
-  doublons(s.acteurs.map((a) => a.id), 'Acteurs');
-  doublons(s.victimes.map((v) => v.id), 'Victimes');
-  doublons(s.chronologie.map((i) => i.id), 'Chronologie');
-  doublons(s.criteres.map((c) => c.id), 'Critères');
+  doublons(
+    s.moyens.map((m) => m.id),
+    'Moyens',
+  );
+  doublons(
+    s.acteurs.map((a) => a.id),
+    'Acteurs',
+  );
+  doublons(
+    s.victimes.map((v) => v.id),
+    'Victimes',
+  );
+  doublons(
+    s.chronologie.map((i) => i.id),
+    'Chronologie',
+  );
+  doublons(
+    s.criteres.map((c) => c.id),
+    'Critères',
+  );
 
   const idsMoyens = new Set(s.moyens.map((m) => m.id));
   const idsActeurs = new Set(s.acteurs.map((a) => a.id));
@@ -53,6 +70,22 @@ export function verifierScenario(s: Scenario): string[] {
     }
     if (i.minute < 0 || i.minute > s.dureeMinutes) {
       problemes.push(`Chronologie « ${i.id} » : la minute ${i.minute} sort de la durée de l’exercice.`);
+    }
+  }
+
+  // Plan : chaque moyen et chaque victime doit avoir une position, et rien d'inconnu
+  if (s.plan) {
+    for (const m of s.moyens) {
+      if (!s.plan.positionsMoyens[m.id]) problemes.push(`Plan : le moyen « ${m.indicatif} » n’a pas de position.`);
+    }
+    for (const v of s.victimes) {
+      if (!s.plan.positionsVictimes[v.id]) problemes.push(`Plan : la victime « ${v.id} » n’a pas de position.`);
+    }
+    for (const id of Object.keys(s.plan.positionsMoyens)) {
+      if (!idsMoyens.has(id)) problemes.push(`Plan : position donnée pour un moyen inconnu « ${id} ».`);
+    }
+    for (const id of Object.keys(s.plan.positionsVictimes)) {
+      if (!idsVictimes.has(id)) problemes.push(`Plan : position donnée pour une victime inconnue « ${id} ».`);
     }
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import CarteSituation from './CarteSituation';
 import {
   cloturerIntervention,
   enregistrerMouvement,
@@ -112,6 +113,8 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
   }
 
   const indicatif = (id: string) => moyens.find((m) => m.id === id)?.indicatif ?? id;
+  // Numéro de chaque intervention, dans l'ordre d'ouverture (le même que sur la carte)
+  const numero = (id: string) => situation.interventions.findIndex((i) => i.id === id) + 1;
   const libelleIntervention = (id: string | null) => situation.interventions.find((i) => i.id === id)?.libelle;
 
   return (
@@ -132,6 +135,19 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
         )}
 
         {erreur && <p className="text-sm text-[#c92a2a]">{erreur}</p>}
+
+        {/* ---------- Carte (si le scénario a un plan) ---------- */}
+        {scenario.plan && (
+          <CarteSituation
+            scenario={scenario}
+            plan={scenario.plan}
+            situation={situation}
+            sessionId={sessionId}
+            moiId={moiId}
+            vue={vue}
+            desactive={desactive}
+          />
+        )}
 
         {/* ---------- Moyens ---------- */}
         <div>
@@ -163,7 +179,9 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
                   </div>
 
                   {surIntervention && STATUTS_SUR_INTERVENTION.includes(etat.statut) && (
-                    <p className="mt-1 text-sm">Sur : {surIntervention}</p>
+                    <p className="mt-1 text-sm">
+                      Sur : n°{numero(etat.interventionId ?? '')} · {surIntervention}
+                    </p>
                   )}
 
                   {enEdition && (
@@ -194,7 +212,7 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
                               <option value="">— Choisir —</option>
                               {ouvertes.map((i) => (
                                 <option key={i.id} value={i.id}>
-                                  {i.libelle}
+                                  n°{numero(i.id)} · {i.libelle}
                                 </option>
                               ))}
                             </select>
@@ -249,7 +267,9 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
                           title={`Gravité : ${i.victime.gravite}`}
                         />
                       )}
-                      <span className="font-semibold">{i.libelle}</span>
+                      <span className="font-semibold">
+                        n°{numero(i.id)} · {i.libelle}
+                      </span>
                       <span className="text-xs text-[#5b6b7c]">depuis {heure(i.ouverteLe)}</span>
                     </div>
                     {!desactive && interventionACloturer !== i.id && (
@@ -324,7 +344,9 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
             <ul className="mt-2 space-y-1 text-sm">
               {terminees.map((i) => (
                 <li key={i.id}>
-                  <span className="font-medium">{i.libelle}</span>
+                  <span className="font-medium">
+                    n°{numero(i.id)} · {i.libelle}
+                  </span>
                   <span className="text-[#5b6b7c]">
                     {' '}
                     · {i.issue} · à {heure(i.clotureLe)}
