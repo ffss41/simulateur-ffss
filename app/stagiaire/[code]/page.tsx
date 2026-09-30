@@ -5,6 +5,8 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Journal from '../../../components/Journal';
+import OrdreMissionStagiaire from '../../../components/OrdreMissionStagiaire';
+import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { TYPES_STAGIAIRE, libelleFonction } from '../../../lib/types';
 
@@ -25,6 +27,7 @@ export default function PageStagiaire() {
 
   const moi = participants.find((p) => p.id === moiId);
   const animateur = participants.find((p) => p.role === 'animateur');
+  const scenario = trouverScenario(session?.scenario_id);
 
   // Le stagiaire voit : les messages pour tous, ceux qui lui sont adressés, et les siens
   const visibles = evenements.filter(
@@ -79,7 +82,10 @@ export default function PageStagiaire() {
       <div className="mx-auto max-w-3xl">
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-sm text-[#5b6b7c]">Exercice {code}</p>
+            <p className="text-sm text-[#5b6b7c]">
+              Exercice {code}
+              {scenario ? ` · ${scenario.ordreMission.evenement}` : ''}
+            </p>
             <h1 className="text-2xl font-bold">{libelleFonction(moi.fonction)}</h1>
           </div>
           <p className="text-[#5b6b7c]">{moi.pseudo}</p>
@@ -88,6 +94,8 @@ export default function PageStagiaire() {
         {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
 
         <div className="mt-6 space-y-4">
+          {scenario && <OrdreMissionStagiaire scenario={scenario} />}
+
           <Journal
             evenements={visibles}
             participants={participants}
