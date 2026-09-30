@@ -32,7 +32,14 @@ export type ContenuEvenement = {
   critere_id?: string;
   niveau?: NiveauCritere | null;
   commentaire?: string;
+  // Tableau de situation : mouvement d'un moyen, ou clôture d'une intervention
+  moyen_id?: string;
+  statut_moyen?: StatutMoyen;
+  intervention_id?: string | null;
+  issue?: string;
 };
+
+export type StatutMoyen = 'disponible' | 'en_route' | 'sur_place' | 'evacuation' | 'indisponible';
 
 export type NiveauCritere = 'acquis' | 'partiel' | 'non_acquis';
 
@@ -77,6 +84,8 @@ export const TYPES_SYSTEME = [
   { valeur: 'debut_exercice', libelle: 'Début de l’exercice' },
   { valeur: 'fin_exercice', libelle: 'Fin de l’exercice' },
   { valeur: 'evaluation', libelle: 'Évaluation' },
+  { valeur: 'mouvement', libelle: 'Mouvement de moyen' },
+  { valeur: 'intervention', libelle: 'Intervention' },
 ] as const;
 
 const TOUS_LES_TYPES: readonly { valeur: string; libelle: string }[] = [

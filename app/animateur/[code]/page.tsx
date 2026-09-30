@@ -8,6 +8,7 @@ import Chrono from '../../../components/Chrono';
 import GrilleDebriefing from '../../../components/GrilleDebriefing';
 import Journal from '../../../components/Journal';
 import PanneauScenario from '../../../components/PanneauScenario';
+import TableauSituation from '../../../components/TableauSituation';
 import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
@@ -289,6 +290,14 @@ export default function PageAnimateur() {
 
           {scenario && session && (
             <div className="space-y-4">
+              <TableauSituation
+                scenario={scenario}
+                sessionId={session.id}
+                moiId={moi.id}
+                evenements={evenements}
+                vue="animateur"
+                desactive={Boolean(fin)}
+              />
               <PanneauScenario
                 scenario={scenario}
                 sessionId={session.id}

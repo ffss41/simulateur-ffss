@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import Chrono from '../../../components/Chrono';
 import Journal from '../../../components/Journal';
 import OrdreMissionStagiaire from '../../../components/OrdreMissionStagiaire';
+import TableauSituation from '../../../components/TableauSituation';
 import { trouverScenario } from '../../../lib/scenarios';
 import { trouverFin } from '../../../lib/deroule';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
@@ -103,6 +104,17 @@ export default function PageStagiaire() {
 
         <div className="mt-6 space-y-4">
           {scenario && <OrdreMissionStagiaire scenario={scenario} />}
+
+          {scenario && session && (
+            <TableauSituation
+              scenario={scenario}
+              sessionId={session.id}
+              moiId={moi.id}
+              evenements={evenements}
+              vue="stagiaire"
+              desactive={termine}
+            />
+          )}
 
           <Journal
             evenements={visibles}
