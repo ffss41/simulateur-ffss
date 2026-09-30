@@ -1,0 +1,83 @@
+export type Role = 'animateur' | 'stagiaire';
+
+export type Session = {
+  id: string;
+  code: string;
+  statut: 'en_preparation' | 'en_cours' | 'terminee';
+  cree_le: string;
+};
+
+export type Participant = {
+  id: string;
+  session_id: string;
+  pseudo: string;
+  role: Role;
+  fonction: string | null;
+  rejoint_le: string;
+};
+
+export type ContenuEvenement = {
+  texte: string;
+  // null = destiné à tout le monde
+  destinataire_id: string | null;
+};
+
+export type Evenement = {
+  id: number;
+  session_id: string;
+  auteur_id: string | null;
+  type: string;
+  contenu: ContenuEvenement;
+  cree_le: string;
+};
+
+export const FONCTIONS = [
+  { valeur: 'chef_equipe', libelle: "Chef d'équipe" },
+  { valeur: 'chef_poste', libelle: 'Chef de poste' },
+  { valeur: 'chef_secteur', libelle: 'Chef de secteur' },
+  { valeur: 'chef_dispositif', libelle: 'Chef de dispositif' },
+  { valeur: 'responsable_inter_associatif', libelle: 'Responsable inter-associatif' },
+  { valeur: 'dds', libelle: 'Directeur départemental des secours' },
+] as const;
+
+// Ce que l'animateur peut envoyer
+export const TYPES_ANIMATEUR = [
+  { valeur: 'message_radio', libelle: 'Message radio' },
+  { valeur: 'evenement', libelle: 'Événement sur le terrain' },
+  { valeur: 'information', libelle: 'Information' },
+] as const;
+
+// Ce que le stagiaire peut envoyer
+export const TYPES_STAGIAIRE = [
+  { valeur: 'message_radio', libelle: 'Message radio' },
+  { valeur: 'decision', libelle: 'Décision' },
+  { valeur: 'demande_renfort', libelle: 'Demande de renfort' },
+  { valeur: 'bilan', libelle: 'Bilan' },
+  { valeur: 'compte_rendu', libelle: 'Compte rendu' },
+] as const;
+
+const TOUS_LES_TYPES: readonly { valeur: string; libelle: string }[] = [
+  ...TYPES_ANIMATEUR,
+  ...TYPES_STAGIAIRE,
+];
+
+export function libelleType(valeur: string): string {
+  return TOUS_LES_TYPES.find((t) => t.valeur === valeur)?.libelle ?? valeur;
+}
+
+export function libelleFonction(valeur: string | null): string {
+  if (!valeur) return '';
+  return FONCTIONS.find((f) => f.valeur === valeur)?.libelle ?? valeur;
+}
+
+export function decrireParticipant(p: Participant | undefined): string {
+  if (!p) return 'Inconnu';
+  if (p.role === 'animateur') return `${p.pseudo} (animateur)`;
+  const fonction = libelleFonction(p.fonction);
+  return fonction ? `${p.pseudo} (${fonction})` : p.pseudo;
+}
+
+// Clé sous laquelle le navigateur retient "qui je suis" dans une session
+export function cleStockage(code: string): string {
+  return `sim-participant-${code}`;
+}

@@ -1,0 +1,172 @@
+'use client';
+
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import Journal from '../../../components/Journal';
+import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
+import { exporterJournal } from '../../../lib/export';
+import { TYPES_ANIMATEUR, decrireParticipant, libelleFonction } from '../../../lib/types';
+
+const champ =
+  'w-full rounded-md border border-[#c9d2dc] bg-white px-3 py-2 text-[#1b2733] focus:outline-none focus:ring-2 focus:ring-[#d9480f]';
+
+export default function PageAnimateur() {
+  const params = useParams<{ code: string }>();
+  const code = (params?.code ?? '').toUpperCase();
+
+  const { session, participants, evenements, erreur, chargement } = useExercice(code);
+  const moiId = useMoiId(code);
+
+  const [destinataire, setDestinataire] = useState('tous');
+  const [type, setType] = useState<string>(TYPES_ANIMATEUR[0].valeur);
+  const [texte, setTexte] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
+
+  const moi = participants.find((p) => p.id === moiId);
+  const stagiaires = participants.filter((p) => p.role === 'stagiaire');
+
+  async function envoyer(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!session || !moi || !texte.trim()) return;
+    setEnvoi(true);
+    setErreurEnvoi(null);
+    const probleme = await envoyerEvenement(session.id, moi.id, type, {
+      texte: texte.trim(),
+      destinataire_id: destinataire === 'tous' ? null : destinataire,
+    });
+    if (probleme) setErreurEnvoi(probleme);
+    else setTexte('');
+    setEnvoi(false);
+  }
+
+  if (chargement) {
+    return <main className="min-h-screen bg-[#eef1f4] p-8 text-[#5b6b7c]">Chargement de l’exercice…</main>;
+  }
+
+  if (erreur && !session) {
+    return (
+      <main className="min-h-screen bg-[#eef1f4] p-8 text-[#1b2733]">
+        <p>{erreur}</p>
+        <Link href="/" className="mt-4 inline-block underline">
+          Retour à l’accueil
+        </Link>
+      </main>
+    );
+  }
+
+  if (!moi || moi.role !== 'animateur') {
+    return (
+      <main className="min-h-screen bg-[#eef1f4] p-8 text-[#1b2733]">
+        <p>Cet écran est réservé à l’animateur qui a créé l’exercice, depuis le navigateur utilisé pour le créer.</p>
+        <Link href="/" className="mt-4 inline-block underline">
+          Retour à l’accueil
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-[#eef1f4] px-4 py-6 text-[#1b2733]">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-[#5b6b7c]">Animation : {moi.pseudo}</p>
+            <h1 className="text-2xl font-bold">Exercice en cours</h1>
+          </div>
+          <div className="rounded-lg bg-[#1d3a5f] px-5 py-3 text-white">
+            <p className="text-sm opacity-80">Code à donner aux stagiaires</p>
+            <p className="font-mono text-3xl font-bold tracking-[0.3em]">{code}</p>
+          </div>
+        </header>
+
+        {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
+          <aside className="space-y-4">
+            <section className="rounded-lg bg-white p-4 shadow-sm">
+              <h2 className="font-semibold">Stagiaires connectés ({stagiaires.length})</h2>
+              {stagiaires.length === 0 ? (
+                <p className="mt-2 text-sm text-[#5b6b7c]">
+                  Personne pour l’instant. Communique le code {code} aux stagiaires.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {stagiaires.map((s) => (
+                    <li key={s.id}>
+                      <p className="font-medium">{s.pseudo}</p>
+                      <p className="text-sm text-[#5b6b7c]">{libelleFonction(s.fonction)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <button
+              type="button"
+              onClick={() => exporterJournal(code, evenements, participants)}
+              disabled={evenements.length === 0}
+              className="w-full rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
+            >
+              Télécharger le journal
+            </button>
+          </aside>
+
+          <section className="space-y-4">
+            <Journal
+              evenements={evenements}
+              participants={participants}
+              moiId={moiId}
+              messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
+            />
+
+            <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Destinataire</span>
+                  <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
+                    <option value="tous">Tous les stagiaires</option>
+                    {stagiaires.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {decrireParticipant(s)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Type</span>
+                  <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
+                    {TYPES_ANIMATEUR.map((t) => (
+                      <option key={t.valeur} value={t.valeur}>
+                        {t.libelle}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Message</span>
+                <textarea
+                  className={`${champ} min-h-24`}
+                  value={texte}
+                  onChange={(e) => setTexte(e.target.value)}
+                  placeholder="Ex. : Du PC manifestation, personne au sol près de la buvette nord, consciente, saigne du front."
+                />
+              </label>
+              {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
+              <button
+                type="submit"
+                disabled={envoi || !texte.trim()}
+                className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
+              >
+                Envoyer
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
