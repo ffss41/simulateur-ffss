@@ -4,9 +4,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import Chrono from '../../../components/Chrono';
 import Journal from '../../../components/Journal';
 import OrdreMissionStagiaire from '../../../components/OrdreMissionStagiaire';
 import { trouverScenario } from '../../../lib/scenarios';
+import { trouverFin } from '../../../lib/deroule';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { TYPES_STAGIAIRE, libelleFonction } from '../../../lib/types';
 
@@ -29,13 +31,11 @@ export default function PageStagiaire() {
   const moi = participants.find((p) => p.id === moiId);
   const animateur = participants.find((p) => p.role === 'animateur');
   const scenario = trouverScenario(session?.scenario_id);
+  const termine = Boolean(trouverFin(evenements));
 
   // Le stagiaire voit : les messages pour tous, ceux qui lui sont adressés, et les siens
   const visibles = evenements.filter(
-    (ev) =>
-      ev.contenu.destinataire_id === null ||
-      ev.contenu.destinataire_id === moiId ||
-      ev.auteur_id === moiId
+    (ev) => ev.contenu.destinataire_id === null || ev.contenu.destinataire_id === moiId || ev.auteur_id === moiId,
   );
 
   // À qui le stagiaire peut s'adresser : les rôles du scénario, ou l'animateur en exercice libre
@@ -45,7 +45,7 @@ export default function PageStagiaire() {
 
   async function envoyer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!session || !moi || !texte.trim() || !destinataireValide) return;
+    if (!session || !moi || !texte.trim() || !destinataireValide || termine) return;
     setEnvoi(true);
     setErreurEnvoi(null);
     const probleme = await envoyerEvenement(session.id, moi.id, type, {
@@ -87,15 +87,16 @@ export default function PageStagiaire() {
   return (
     <main className="min-h-screen bg-[#eef1f4] px-4 py-6 text-[#1b2733]">
       <div className="mx-auto max-w-3xl">
-        <header className="flex flex-wrap items-end justify-between gap-2">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm text-[#5b6b7c]">
               Exercice {code}
               {scenario ? ` · ${scenario.ordreMission.evenement}` : ''}
             </p>
             <h1 className="text-2xl font-bold">{libelleFonction(moi.fonction)}</h1>
+            <p className="text-[#5b6b7c]">{moi.pseudo}</p>
           </div>
-          <p className="text-[#5b6b7c]">{moi.pseudo}</p>
+          <Chrono evenements={evenements} />
         </header>
 
         {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
@@ -110,54 +111,60 @@ export default function PageStagiaire() {
             messageVide="En attente du début de l’exercice. Les messages de l’animateur s’afficheront ici."
           />
 
-          <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
-            <div className={`grid gap-3 ${scenario ? 'sm:grid-cols-2' : ''}`}>
-              {scenario && (
+          {termine ? (
+            <p className="rounded-lg bg-white p-4 text-center font-semibold shadow-sm">
+              L’exercice est terminé. Merci ! Place au débriefing avec ton animateur.
+            </p>
+          ) : (
+            <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
+              <div className={`grid gap-3 ${scenario ? 'sm:grid-cols-2' : ''}`}>
+                {scenario && (
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">À qui ?</span>
+                    <select className={champ} value={aQui} onChange={(e) => setAQui(e.target.value)}>
+                      <option value="">— Choisir le destinataire —</option>
+                      {interlocuteurs.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.nom}
+                        </option>
+                      ))}
+                      <option value="animateur">Animateur (question hors exercice)</option>
+                    </select>
+                  </label>
+                )}
                 <label className="block">
-                  <span className="mb-1 block text-sm font-medium">À qui ?</span>
-                  <select className={champ} value={aQui} onChange={(e) => setAQui(e.target.value)}>
-                    <option value="">— Choisir le destinataire —</option>
-                    {interlocuteurs.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nom}
+                  <span className="mb-1 block text-sm font-medium">Type</span>
+                  <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
+                    {TYPES_STAGIAIRE.map((t) => (
+                      <option key={t.valeur} value={t.valeur}>
+                        {t.libelle}
                       </option>
                     ))}
-                    <option value="animateur">Animateur (question hors exercice)</option>
                   </select>
                 </label>
-              )}
+              </div>
               <label className="block">
-                <span className="mb-1 block text-sm font-medium">Type</span>
-                <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
-                  {TYPES_STAGIAIRE.map((t) => (
-                    <option key={t.valeur} value={t.valeur}>
-                      {t.libelle}
-                    </option>
-                  ))}
-                </select>
+                <span className="mb-1 block text-sm font-medium">Message</span>
+                <textarea
+                  className={`${champ} min-h-24`}
+                  value={texte}
+                  onChange={(e) => setTexte(e.target.value)}
+                  placeholder="Ex. : Bien reçu, j’engage l’équipe B sur la buvette nord."
+                />
               </label>
-            </div>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Message</span>
-              <textarea
-                className={`${champ} min-h-24`}
-                value={texte}
-                onChange={(e) => setTexte(e.target.value)}
-                placeholder="Ex. : Bien reçu, j’engage l’équipe B sur la buvette nord."
-              />
-            </label>
-            {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
-            {!destinataireValide && texte.trim() && (
-              <p className="text-sm text-[#5b6b7c]">Choisis à qui tu t’adresses avant d’envoyer.</p>
-            )}
-            <button
-              type="submit"
-              disabled={envoi || !texte.trim() || !destinataireValide}
-              className="rounded-md bg-[#1d3a5f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
-            >
-              Envoyer
-            </button>
-          </form>
+              {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
+              {!destinataireValide && texte.trim() && (
+                <p className="text-sm text-[#5b6b7c]">Choisis à qui tu t’adresses avant d’envoyer.</p>
+              )}
+              <button
+                type="submit"
+                disabled={envoi || !texte.trim() || !destinataireValide}
+                className="rounded-md bg-[#1d3a5f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
+              >
+                Envoyer
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </main>

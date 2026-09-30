@@ -66,9 +66,16 @@ export const TYPES_STAGIAIRE = [
   { valeur: 'compte_rendu', libelle: 'Compte rendu' },
 ] as const;
 
+// Messages automatiques de la direction de l'exercice
+export const TYPES_SYSTEME = [
+  { valeur: 'debut_exercice', libelle: 'Début de l’exercice' },
+  { valeur: 'fin_exercice', libelle: 'Fin de l’exercice' },
+] as const;
+
 const TOUS_LES_TYPES: readonly { valeur: string; libelle: string }[] = [
   ...TYPES_ANIMATEUR,
   ...TYPES_STAGIAIRE,
+  ...TYPES_SYSTEME,
 ];
 
 export function libelleType(valeur: string): string {

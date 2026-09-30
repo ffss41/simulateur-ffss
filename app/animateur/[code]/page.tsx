@@ -4,11 +4,13 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import Chrono from '../../../components/Chrono';
 import Journal from '../../../components/Journal';
 import PanneauScenario from '../../../components/PanneauScenario';
 import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
+import { trouverDebut, trouverFin } from '../../../lib/deroule';
 import { TYPES_ANIMATEUR, decrireParticipant, libelleFonction } from '../../../lib/types';
 import type { Evenement } from '../../../lib/types';
 
@@ -28,12 +30,49 @@ export default function PageAnimateur() {
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
+  const [pilotage, setPilotage] = useState(false);
   const zoneMessage = useRef<HTMLTextAreaElement>(null);
 
   const moi = participants.find((p) => p.id === moiId);
   const stagiaires = participants.filter((p) => p.role === 'stagiaire');
   const scenario = trouverScenario(session?.scenario_id);
   const acteurChoisi = scenario?.acteurs.find((a) => a.id === role);
+  const debut = trouverDebut(evenements);
+  const fin = trouverFin(evenements);
+
+  // Démarrage et fin : deux messages spéciaux envoyés à tous, tracés dans le journal
+  async function demarrer() {
+    if (!session || !moi || debut) return;
+    setPilotage(true);
+    setErreurEnvoi(null);
+    const probleme = await envoyerEvenement(session.id, moi.id, 'debut_exercice', {
+      texte: 'Début de l’exercice. Bonne mission à tous.',
+      destinataire_id: null,
+      emetteur_nom: 'Direction de l’exercice',
+    });
+    if (probleme) setErreurEnvoi(probleme);
+    setPilotage(false);
+  }
+
+  async function terminer() {
+    if (!session || !moi || !debut || fin) return;
+    if (
+      !window.confirm(
+        'Terminer l’exercice ? Le chronomètre s’arrêtera et les stagiaires ne pourront plus envoyer de messages.',
+      )
+    ) {
+      return;
+    }
+    setPilotage(true);
+    setErreurEnvoi(null);
+    const probleme = await envoyerEvenement(session.id, moi.id, 'fin_exercice', {
+      texte: 'Fin de l’exercice. Merci à tous, place au débriefing.',
+      destinataire_id: null,
+      emetteur_nom: 'Direction de l’exercice',
+    });
+    if (probleme) setErreurEnvoi(probleme);
+    setPilotage(false);
+  }
 
   // Prépare le formulaire pour répondre à un message de stagiaire, dans le bon rôle
   function repondre(ev: Evenement) {
@@ -93,18 +132,58 @@ export default function PageAnimateur() {
             <p className="text-sm text-[#5b6b7c]">Animation : {moi.pseudo}</p>
             <h1 className="text-2xl font-bold">{scenario ? scenario.titre : 'Exercice libre'}</h1>
           </div>
-          <div className="rounded-lg bg-[#1d3a5f] px-5 py-3 text-white">
-            <p className="text-sm opacity-80">Code à donner aux stagiaires</p>
-            <p className="font-mono text-3xl font-bold tracking-[0.3em]">{code}</p>
+          <div className="flex flex-wrap items-stretch gap-3">
+            <Chrono evenements={evenements} />
+            <div className="rounded-lg bg-[#1d3a5f] px-5 py-2 text-white">
+              <p className="text-xs font-semibold uppercase tracking-wide opacity-80">Code stagiaires</p>
+              <p className="font-mono text-3xl font-bold tracking-[0.3em]">{code}</p>
+            </div>
           </div>
         </header>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 shadow-sm">
+          {!debut && (
+            <>
+              <button
+                type="button"
+                onClick={demarrer}
+                disabled={pilotage}
+                className="rounded-md bg-[#2f9e44] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
+              >
+                ▶ Démarrer l’exercice
+              </button>
+              <p className="text-sm text-[#5b6b7c]">
+                Attends que tous les stagiaires soient connectés et aient lu leur ordre de mission.
+              </p>
+            </>
+          )}
+          {debut && !fin && (
+            <>
+              <button
+                type="button"
+                onClick={terminer}
+                disabled={pilotage}
+                className="rounded-md border-2 border-[#c92a2a] px-5 py-2 font-semibold text-[#c92a2a] disabled:opacity-50"
+              >
+                ■ Terminer l’exercice
+              </button>
+              <p className="text-sm text-[#5b6b7c]">Démarré à {new Date(debut.cree_le).toLocaleTimeString('fr-FR')}.</p>
+            </>
+          )}
+          {fin && (
+            <p className="text-sm text-[#5b6b7c]">
+              Exercice terminé à {new Date(fin.cree_le).toLocaleTimeString('fr-FR')}. Tu peux télécharger le journal
+              pour le débriefing.
+            </p>
+          )}
+        </div>
 
         {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
 
         {session?.scenario_id && !scenario && (
           <p className="mt-4 rounded-md border border-[#d9480f] bg-[#fff4ec] px-4 py-3">
-            Le scénario « {session.scenario_id} » est introuvable dans cette version du logiciel. L’exercice
-            continue en mode libre.
+            Le scénario « {session.scenario_id} » est introuvable dans cette version du logiciel. L’exercice continue en
+            mode libre.
           </p>
         )}
 
