@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { FONCTIONS, cleStockage, libelleFonction } from '../lib/types';
-import { SCENARIOS } from '../lib/scenarios';
+import { SCENARIOS, trouverScenario } from '../lib/scenarios';
+import { ROLE_PRINCIPAL, rolesJouables } from '../lib/roles';
 import { LIBELLES_DIFFICULTE } from '../lib/scenario';
 
 // Pas de 0/O ni de 1/I pour éviter les confusions à l'oral
@@ -30,10 +31,49 @@ export default function Accueil() {
   const [code, setCode] = useState('');
   const [pseudoStagiaire, setPseudoStagiaire] = useState('');
   const [fonction, setFonction] = useState<string>('chef_poste');
+  const [roleChoisi, setRoleChoisi] = useState<string>(ROLE_PRINCIPAL);
+  // Infos sur l'exercice correspondant au code tapé : scénario et rôles déjà pris
+  const [infosSession, setInfosSession] = useState<{
+    code: string;
+    scenarioId: string | null;
+    pris: Record<string, string>;
+  } | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
   const scenarioChoisi = SCENARIOS.find((s) => s.id === scenarioId);
+
+  // Dès que le code est complet, on regarde quel scénario il utilise et quels rôles sont déjà pris
+  useEffect(() => {
+    const c = code.trim().toUpperCase();
+    if (c.length < 6) return;
+    let annule = false;
+    (async () => {
+      const { data: session } = await supabase
+        .from('sim_sessions')
+        .select('id, scenario_id')
+        .eq('code', c)
+        .maybeSingle();
+      if (annule || !session) return;
+      const { data: presents } = await supabase
+        .from('sim_participants')
+        .select('pseudo, role, acteur_id')
+        .eq('session_id', session.id);
+      if (annule) return;
+      const pris: Record<string, string> = {};
+      for (const p of presents ?? []) {
+        if (p.role === 'stagiaire') pris[p.acteur_id ?? ROLE_PRINCIPAL] = p.pseudo;
+      }
+      setInfosSession({ code: c, scenarioId: session.scenario_id, pris });
+    })();
+    return () => {
+      annule = true;
+    };
+  }, [code]);
+
+  const infos = infosSession && infosSession.code === code.trim().toUpperCase() ? infosSession : null;
+  const scenarioRejoint = trouverScenario(infos?.scenarioId);
+  const roles = scenarioRejoint ? rolesJouables(scenarioRejoint) : null;
 
   async function creerExercice(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,7 +129,7 @@ export default function Accueil() {
     try {
       const { data: session, error } = await supabase
         .from('sim_sessions')
-        .select('id, code')
+        .select('id, code, scenario_id')
         .eq('code', c)
         .maybeSingle();
       if (error) throw error;
@@ -99,9 +139,38 @@ export default function Accueil() {
         return;
       }
 
+      // Avec un scénario : on enregistre le rôle tenu dans la chaîne de commandement
+      const scenarioSession = trouverScenario(session.scenario_id);
+      const role = scenarioSession
+        ? (rolesJouables(scenarioSession).find((r) => r.valeur === roleChoisi) ?? rolesJouables(scenarioSession)[0])
+        : null;
+
+      if (role) {
+        // Dernière vérification : le rôle n'a pas été pris entre-temps par quelqu'un d'autre
+        let requete = supabase
+          .from('sim_participants')
+          .select('pseudo')
+          .eq('session_id', session.id)
+          .eq('role', 'stagiaire');
+        requete = role.valeur === ROLE_PRINCIPAL ? requete.is('acteur_id', null) : requete.eq('acteur_id', role.valeur);
+        const { data: dejaPris } = await requete;
+        if (dejaPris && dejaPris.length > 0) {
+          setErreur(`Le rôle « ${role.libelle} » est déjà tenu par ${dejaPris[0].pseudo}. Choisis-en un autre.`);
+          setEnCours(false);
+          return;
+        }
+      }
+
       const { data: moi, error: e2 } = await supabase
         .from('sim_participants')
-        .insert({ session_id: session.id, pseudo, role: 'stagiaire', fonction })
+        .insert({
+          session_id: session.id,
+          pseudo,
+          role: 'stagiaire',
+          fonction: role ? role.fonction : fonction,
+          acteur_id: role && role.valeur !== ROLE_PRINCIPAL ? role.valeur : null,
+          role_libelle: role ? role.roleLibelle : null,
+        })
         .select('id')
         .single();
       if (e2) throw e2;
@@ -151,16 +220,36 @@ export default function Accueil() {
                 maxLength={40}
               />
             </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Fonction tenue pendant l’exercice</span>
-              <select className={champ} value={fonction} onChange={(e) => setFonction(e.target.value)}>
-                {FONCTIONS.map((f) => (
-                  <option key={f.valeur} value={f.valeur}>
-                    {f.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {roles ? (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Rôle tenu pendant l’exercice</span>
+                <select className={champ} value={roleChoisi} onChange={(e) => setRoleChoisi(e.target.value)}>
+                  {roles.map((r) => {
+                    const prisPar = infos?.pris[r.valeur];
+                    return (
+                      <option key={r.valeur} value={r.valeur} disabled={Boolean(prisPar)}>
+                        {r.libelle}
+                        {prisPar ? ` (déjà tenu par ${prisPar})` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <span className="mt-1 block text-xs text-[#5b6b7c]">
+                  Les rôles non tenus par un stagiaire sont joués par l’animateur.
+                </span>
+              </label>
+            ) : (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Fonction tenue pendant l’exercice</span>
+                <select className={champ} value={fonction} onChange={(e) => setFonction(e.target.value)}>
+                  {FONCTIONS.map((f) => (
+                    <option key={f.valeur} value={f.valeur}>
+                      {f.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button type="submit" disabled={enCours} className={`${bouton} bg-[#1d3a5f] focus:ring-[#1d3a5f]`}>
               Rejoindre
             </button>

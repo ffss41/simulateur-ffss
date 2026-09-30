@@ -10,8 +10,9 @@ import OrdreMissionStagiaire from '../../../components/OrdreMissionStagiaire';
 import TableauSituation from '../../../components/TableauSituation';
 import { trouverScenario } from '../../../lib/scenarios';
 import { trouverFin } from '../../../lib/deroule';
+import { titulaireActeur, titulairesPrincipal } from '../../../lib/roles';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
-import { TYPES_STAGIAIRE, libelleFonction } from '../../../lib/types';
+import { TYPES_STAGIAIRE, libelleRole } from '../../../lib/types';
 
 const champ =
   'w-full rounded-md border border-[#c9d2dc] bg-white px-3 py-2 text-[#1b2733] focus:outline-none focus:ring-2 focus:ring-[#1d3a5f]';
@@ -39,9 +40,32 @@ export default function PageStagiaire() {
     (ev) => ev.contenu.destinataire_id === null || ev.contenu.destinataire_id === moiId || ev.auteur_id === moiId,
   );
 
-  // À qui le stagiaire peut s'adresser : les rôles du scénario, ou l'animateur en exercice libre
-  const interlocuteurs = scenario ? scenario.acteurs : [];
-  const interlocuteurChoisi = interlocuteurs.find((a) => a.id === aQui);
+  // À qui le stagiaire peut s'adresser : les autres stagiaires de la chaîne et les rôles du scénario.
+  // Un rôle tenu par un stagiaire lui est remis directement ; sinon, c'est l'animateur qui le joue.
+  const interlocuteurs: { valeur: string; libelle: string; nom: string; destinataireId: string | null }[] = scenario
+    ? [
+        ...titulairesPrincipal(participants)
+          .filter((p) => p.id !== moiId)
+          .map((p) => ({
+            valeur: `p:${p.id}`,
+            libelle: `${libelleRole(p)} (${p.pseudo})`,
+            nom: libelleRole(p),
+            destinataireId: p.id,
+          })),
+        ...scenario.acteurs
+          .filter((a) => a.id !== moi?.acteur_id)
+          .map((a) => {
+            const titulaire = titulaireActeur(a.id, participants);
+            return {
+              valeur: a.id,
+              libelle: titulaire ? `${a.nom} (${titulaire.pseudo})` : a.nom,
+              nom: a.nom,
+              destinataireId: titulaire?.id ?? animateur?.id ?? null,
+            };
+          }),
+      ]
+    : [];
+  const interlocuteurChoisi = interlocuteurs.find((i) => i.valeur === aQui);
   const destinataireValide = !scenario || aQui !== '';
 
   async function envoyer(e: FormEvent<HTMLFormElement>) {
@@ -51,7 +75,7 @@ export default function PageStagiaire() {
     setErreurEnvoi(null);
     const probleme = await envoyerEvenement(session.id, moi.id, type, {
       texte: texte.trim(),
-      destinataire_id: animateur?.id ?? null,
+      destinataire_id: interlocuteurChoisi ? interlocuteurChoisi.destinataireId : (animateur?.id ?? null),
       destinataire_nom: aQui === 'animateur' ? 'Animateur (hors exercice)' : interlocuteurChoisi?.nom,
     });
     if (probleme) setErreurEnvoi(probleme);
@@ -94,7 +118,7 @@ export default function PageStagiaire() {
               Exercice {code}
               {scenario ? ` · ${scenario.ordreMission.evenement}` : ''}
             </p>
-            <h1 className="text-2xl font-bold">{libelleFonction(moi.fonction)}</h1>
+            <h1 className="text-2xl font-bold">{libelleRole(moi)}</h1>
             <p className="text-[#5b6b7c]">{moi.pseudo}</p>
           </div>
           <Chrono evenements={evenements} />
@@ -135,9 +159,9 @@ export default function PageStagiaire() {
                     <span className="mb-1 block text-sm font-medium">À qui ?</span>
                     <select className={champ} value={aQui} onChange={(e) => setAQui(e.target.value)}>
                       <option value="">— Choisir le destinataire —</option>
-                      {interlocuteurs.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.nom}
+                      {interlocuteurs.map((i) => (
+                        <option key={i.valeur} value={i.valeur}>
+                          {i.libelle}
                         </option>
                       ))}
                       <option value="animateur">Animateur (question hors exercice)</option>

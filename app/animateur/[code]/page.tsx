@@ -13,7 +13,7 @@ import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
 import { trouverDebut, trouverFin } from '../../../lib/deroule';
-import { TYPES_ANIMATEUR, decrireParticipant, libelleFonction } from '../../../lib/types';
+import { TYPES_ANIMATEUR, decrireParticipant, libelleRole } from '../../../lib/types';
 import type { Evenement } from '../../../lib/types';
 
 const champ =
@@ -204,7 +204,7 @@ export default function PageAnimateur() {
                   {stagiaires.map((s) => (
                     <li key={s.id}>
                       <p className="font-medium">{s.pseudo}</p>
-                      <p className="text-sm text-[#5b6b7c]">{libelleFonction(s.fonction)}</p>
+                      <p className="text-sm text-[#5b6b7c]">{libelleRole(s)}</p>
                     </li>
                   ))}
                 </ul>

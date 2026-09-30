@@ -15,6 +15,10 @@ export type Participant = {
   pseudo: string;
   role: Role;
   fonction: string | null;
+  // Rôle du scénario tenu par un stagiaire (ex. « a_eq2 »), null pour le rôle principal
+  acteur_id: string | null;
+  // Nom affiché de ce rôle (ex. « Chef de l’Équipe 2 »), null pour le rôle principal
+  role_libelle: string | null;
   rejoint_le: string;
 };
 
@@ -106,8 +110,13 @@ export function libelleFonction(valeur: string | null): string {
 export function decrireParticipant(p: Participant | undefined): string {
   if (!p) return 'Inconnu';
   if (p.role === 'animateur') return `${p.pseudo} (animateur)`;
-  const fonction = libelleFonction(p.fonction);
+  const fonction = p.role_libelle ?? libelleFonction(p.fonction);
   return fonction ? `${p.pseudo} (${fonction})` : p.pseudo;
+}
+
+/** Nom du rôle tenu par un participant : « Chef de l’Équipe 2 », ou sa fonction pour le rôle principal. */
+export function libelleRole(p: Participant): string {
+  return p.role_libelle ?? libelleFonction(p.fonction);
 }
 
 // Clé sous laquelle le navigateur retient "qui je suis" dans une session
