@@ -24,6 +24,8 @@ export type ContenuEvenement = {
   destinataire_id: string | null;
   // Rôle joué par l'animateur (ex. « Régulation SAMU 41 »), s'il y en a un
   emetteur_nom?: string;
+  // Rôle auquel le stagiaire s'adresse (ex. « Chef de l'Équipe 2 »), s'il y en a un
+  destinataire_nom?: string;
   // Identifiant du message du scénario, s'il vient de la chronologie
   injection_id?: string;
 };

@@ -9,9 +9,11 @@ type Props = {
   participants: Participant[];
   moiId: string | null;
   messageVide: string;
+  /** Si fourni (écran animateur), affiche un bouton « Répondre » sous les messages des stagiaires */
+  onRepondre?: (ev: Evenement) => void;
 };
 
-export default function Journal({ evenements, participants, moiId, messageVide }: Props) {
+export default function Journal({ evenements, participants, moiId, messageVide, onRepondre }: Props) {
   const zone = useRef<HTMLDivElement>(null);
 
   // Descend automatiquement au dernier message
@@ -35,9 +37,9 @@ export default function Journal({ evenements, participants, moiId, messageVide }
             const auteur = trouver(ev.auteur_id);
             const deMoi = ev.auteur_id === moiId;
             const deLAnimateur = auteur?.role === 'animateur';
-            const destinataire = ev.contenu.destinataire_id
-              ? decrireParticipant(trouver(ev.contenu.destinataire_id))
-              : 'Tous';
+            const destinataire =
+              ev.contenu.destinataire_nom ??
+              (ev.contenu.destinataire_id ? decrireParticipant(trouver(ev.contenu.destinataire_id)) : 'Tous');
 
             return (
               <li
@@ -58,6 +60,15 @@ export default function Journal({ evenements, participants, moiId, messageVide }
                   </span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-[#1b2733]">{ev.contenu.texte}</p>
+                {onRepondre && auteur?.role === 'stagiaire' && (
+                  <button
+                    type="button"
+                    onClick={() => onRepondre(ev)}
+                    className="mt-2 rounded-md border border-[#d9480f] px-3 py-1 text-sm font-semibold text-[#d9480f]"
+                  >
+                    Répondre{ev.contenu.destinataire_nom ? ` en tant que ${ev.contenu.destinataire_nom}` : ''}
+                  </button>
+                )}
               </li>
             );
           })}

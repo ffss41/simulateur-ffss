@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -10,6 +10,7 @@ import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
 import { exporterJournal } from '../../../lib/export';
 import { TYPES_ANIMATEUR, decrireParticipant, libelleFonction } from '../../../lib/types';
+import type { Evenement } from '../../../lib/types';
 
 const champ =
   'w-full rounded-md border border-[#c9d2dc] bg-white px-3 py-2 text-[#1b2733] focus:outline-none focus:ring-2 focus:ring-[#d9480f]';
@@ -27,11 +28,21 @@ export default function PageAnimateur() {
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
+  const zoneMessage = useRef<HTMLTextAreaElement>(null);
 
   const moi = participants.find((p) => p.id === moiId);
   const stagiaires = participants.filter((p) => p.role === 'stagiaire');
   const scenario = trouverScenario(session?.scenario_id);
   const acteurChoisi = scenario?.acteurs.find((a) => a.id === role);
+
+  // Prépare le formulaire pour répondre à un message de stagiaire, dans le bon rôle
+  function repondre(ev: Evenement) {
+    const acteur = scenario?.acteurs.find((a) => a.nom === ev.contenu.destinataire_nom);
+    setRole(acteur?.id ?? '');
+    setDestinataire(ev.auteur_id ?? 'tous');
+    zoneMessage.current?.focus();
+    zoneMessage.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   async function envoyer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -122,6 +133,7 @@ export default function PageAnimateur() {
               participants={participants}
               moiId={moiId}
               messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
+              onRepondre={repondre}
             />
 
             <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
@@ -165,6 +177,7 @@ export default function PageAnimateur() {
               <label className="block">
                 <span className="mb-1 block text-sm font-medium">Message</span>
                 <textarea
+                  ref={zoneMessage}
                   className={`${champ} min-h-24`}
                   value={texte}
                   onChange={(e) => setTexte(e.target.value)}

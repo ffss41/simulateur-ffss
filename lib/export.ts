@@ -18,9 +18,9 @@ export function exporterJournal(code: string, evenements: Evenement[], participa
       const auteur = ev.contenu.emetteur_nom
         ? `${ev.contenu.emetteur_nom} (joué par l’animateur)`
         : decrireParticipant(trouver(ev.auteur_id));
-      const destinataire = ev.contenu.destinataire_id
-        ? decrireParticipant(trouver(ev.contenu.destinataire_id))
-        : 'Tous';
+      const destinataire =
+        ev.contenu.destinataire_nom ??
+        (ev.contenu.destinataire_id ? decrireParticipant(trouver(ev.contenu.destinataire_id)) : 'Tous');
       return `${heure} | ${auteur} > ${destinataire} | ${libelleType(ev.type)} | ${ev.contenu.texte}`;
     }),
   ];

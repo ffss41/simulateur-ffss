@@ -21,6 +21,7 @@ export default function PageStagiaire() {
   const moiId = useMoiId(code);
 
   const [type, setType] = useState<string>(TYPES_STAGIAIRE[0].valeur);
+  const [aQui, setAQui] = useState('');
   const [texte, setTexte] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
@@ -37,14 +38,20 @@ export default function PageStagiaire() {
       ev.auteur_id === moiId
   );
 
+  // À qui le stagiaire peut s'adresser : les rôles du scénario, ou l'animateur en exercice libre
+  const interlocuteurs = scenario ? scenario.acteurs : [];
+  const interlocuteurChoisi = interlocuteurs.find((a) => a.id === aQui);
+  const destinataireValide = !scenario || aQui !== '';
+
   async function envoyer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!session || !moi || !texte.trim()) return;
+    if (!session || !moi || !texte.trim() || !destinataireValide) return;
     setEnvoi(true);
     setErreurEnvoi(null);
     const probleme = await envoyerEvenement(session.id, moi.id, type, {
       texte: texte.trim(),
       destinataire_id: animateur?.id ?? null,
+      destinataire_nom: aQui === 'animateur' ? 'Animateur (hors exercice)' : interlocuteurChoisi?.nom,
     });
     if (probleme) setErreurEnvoi(probleme);
     else setTexte('');
@@ -104,16 +111,32 @@ export default function PageStagiaire() {
           />
 
           <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Type</span>
-              <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
-                {TYPES_STAGIAIRE.map((t) => (
-                  <option key={t.valeur} value={t.valeur}>
-                    {t.libelle}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className={`grid gap-3 ${scenario ? 'sm:grid-cols-2' : ''}`}>
+              {scenario && (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">À qui ?</span>
+                  <select className={champ} value={aQui} onChange={(e) => setAQui(e.target.value)}>
+                    <option value="">— Choisir le destinataire —</option>
+                    {interlocuteurs.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.nom}
+                      </option>
+                    ))}
+                    <option value="animateur">Animateur (question hors exercice)</option>
+                  </select>
+                </label>
+              )}
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Type</span>
+                <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
+                  {TYPES_STAGIAIRE.map((t) => (
+                    <option key={t.valeur} value={t.valeur}>
+                      {t.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Message</span>
               <textarea
@@ -124,9 +147,12 @@ export default function PageStagiaire() {
               />
             </label>
             {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
+            {!destinataireValide && texte.trim() && (
+              <p className="text-sm text-[#5b6b7c]">Choisis à qui tu t’adresses avant d’envoyer.</p>
+            )}
             <button
               type="submit"
-              disabled={envoi || !texte.trim()}
+              disabled={envoi || !texte.trim() || !destinataireValide}
               className="rounded-md bg-[#1d3a5f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
             >
               Envoyer
