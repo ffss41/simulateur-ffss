@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { envoyerEvenement } from '../lib/useExercice';
+import { formaterDuree, tempsEcoule, trouverDebut, trouverFin, useMaintenant } from '../lib/deroule';
 import { calculerDimensionnement, LIBELLES_NIVEAU, LIBELLES_TYPE_DPS } from '../lib/dimensionnement';
 import {
   LIBELLES_DIFFICULTE,
@@ -49,6 +50,12 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
   const [envoiEnCours, setEnvoiEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  // Chronomètre : temps écoulé depuis le démarrage (null si pas démarré)
+  const debut = trouverDebut(evenements);
+  const fin = trouverFin(evenements);
+  const maintenant = useMaintenant(Boolean(debut) && !fin);
+  const ecoule = tempsEcoule(evenements, maintenant);
+
   const problemes = verifierScenario(scenario);
   const acteur = (id: string) => scenario.acteurs.find((a) => a.id === id);
   const victime = (id: string | undefined) => scenario.victimes.find((v) => v.id === id);
@@ -58,6 +65,26 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
   for (const ev of evenements) {
     const idInj = ev.contenu.injection_id;
     if (idInj && !envoisParInjection.has(idInj)) envoisParInjection.set(idInj, ev.cree_le);
+  }
+
+  // Prochain message du scénario pas encore envoyé
+  const prochain = scenario.chronologie.find((inj) => !envoisParInjection.has(inj.id));
+
+  // Relances devenues nécessaires : message envoyé depuis plus longtemps que le délai prévu
+  const relancesEchues = scenario.chronologie.filter((inj) => {
+    const envoyeLe = envoisParInjection.get(inj.id);
+    if (!debut || !inj.siPasDeReaction || !envoyeLe || envoisParInjection.has(`${inj.id}-relance`) || fin) return false;
+    return maintenant - new Date(envoyeLe).getTime() >= inj.siPasDeReaction.delaiMinutes * 60000;
+  });
+
+  /** Situation d'un message par rapport au chronomètre */
+  function situation(inj: Injection): 'envoye' | 'maintenant' | 'retard' | 'a_venir' | 'hors_chrono' {
+    if (envoisParInjection.has(inj.id)) return 'envoye';
+    if (ecoule === null) return 'hors_chrono';
+    const minutes = ecoule / 60000;
+    if (minutes < inj.minute) return 'a_venir';
+    if (minutes < inj.minute + 2) return 'maintenant';
+    return 'retard';
   }
 
   async function envoyer(idEnvoi: string, injection: Injection, texte: string) {
@@ -132,6 +159,36 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
 
             {erreur && <p className="text-sm text-[#c92a2a]">{erreur}</p>}
 
+            {ecoule === null && (
+              <p className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm text-[#5b6b7c]">
+                Démarre l’exercice pour que la chronologie te guide au fil du chronomètre. Tu peux quand même envoyer
+                les messages à la main.
+              </p>
+            )}
+
+            {ecoule !== null && !fin && (
+              <div className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm">
+                {prochain ? (
+                  <p>
+                    <span className="font-semibold">Prochain message : </span>T+{prochain.minute} ·{' '}
+                    {acteur(prochain.emetteur)?.nom ?? prochain.emetteur}
+                    {situation(prochain) === 'a_venir'
+                      ? ` · dans ${formaterDuree(prochain.minute * 60000 - ecoule)}`
+                      : ' · à envoyer maintenant'}
+                  </p>
+                ) : (
+                  <p className="font-semibold">Tous les messages du scénario ont été envoyés.</p>
+                )}
+                {relancesEchues.length > 0 && (
+                  <p className="mt-1 font-semibold text-[#d9480f]">
+                    {relancesEchues.length === 1
+                      ? '1 relance est possible : vérifie si le stagiaire a réagi.'
+                      : `${relancesEchues.length} relances sont possibles : vérifie si le stagiaire a réagi.`}
+                  </p>
+                )}
+              </div>
+            )}
+
             <ol className="space-y-3">
               {scenario.chronologie.map((inj) => {
                 const envoyeLe = envoisParInjection.get(inj.id);
@@ -139,14 +196,29 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                 const relanceLe = envoisParInjection.get(idRelance);
                 const v = victime(inj.victime);
                 const relance = inj.siPasDeReaction;
+                const etat = situation(inj);
+                const relanceEchue = relancesEchues.some((r) => r.id === inj.id);
+                const styleCarte =
+                  etat === 'envoye'
+                    ? 'border-[#c9d2dc] bg-[#f6f8fa]'
+                    : etat === 'maintenant'
+                      ? 'border-2 border-[#d9480f] bg-[#fff4ec]'
+                      : etat === 'retard'
+                        ? 'border-2 border-[#c92a2a] bg-[#fff5f5]'
+                        : 'border-[#1d3a5f]';
 
                 return (
-                  <li
-                    key={inj.id}
-                    className={`rounded-lg border p-3 ${
-                      envoyeLe ? 'border-[#c9d2dc] bg-[#f6f8fa]' : 'border-[#1d3a5f]'
-                    }`}
-                  >
+                  <li key={inj.id} className={`rounded-lg border p-3 ${styleCarte}`}>
+                    {etat === 'maintenant' && (
+                      <p className="mb-2 text-sm font-bold uppercase tracking-wide text-[#d9480f]">
+                        ▶ À envoyer maintenant
+                      </p>
+                    )}
+                    {etat === 'retard' && ecoule !== null && (
+                      <p className="mb-2 text-sm font-bold uppercase tracking-wide text-[#c92a2a]">
+                        En retard de {Math.floor(ecoule / 60000 - inj.minute)} min
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-semibold">
                         <span className="mr-2 rounded bg-[#1d3a5f] px-2 py-0.5 font-mono text-sm text-white">
@@ -171,7 +243,12 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
 
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       {envoyeLe ? (
-                        <span className="text-sm font-medium text-[#2f9e44]">✓ Envoyé à {heure(envoyeLe)}</span>
+                        <span className="text-sm font-medium text-[#2f9e44]">
+                          ✓ Envoyé à {heure(envoyeLe)}
+                          {debut && new Date(envoyeLe) >= new Date(debut.cree_le)
+                            ? ` (T+${formaterDuree(new Date(envoyeLe).getTime() - new Date(debut.cree_le).getTime())})`
+                            : ''}
+                        </span>
                       ) : (
                         <button
                           type="button"
@@ -182,10 +259,24 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
                           {envoiEnCours === inj.id ? 'Envoi…' : 'Envoyer'}
                         </button>
                       )}
+                      {etat === 'a_venir' && ecoule !== null && (
+                        <span className="text-sm text-[#5b6b7c]">
+                          Prévu dans {formaterDuree(inj.minute * 60000 - ecoule)}
+                        </span>
+                      )}
                     </div>
 
                     {relance && (
-                      <div className="mt-3 border-t border-dashed border-[#c9d2dc] pt-3 text-sm">
+                      <div
+                        className={`mt-3 border-t border-dashed pt-3 text-sm ${
+                          relanceEchue ? 'border-[#d9480f]' : 'border-[#c9d2dc]'
+                        }`}
+                      >
+                        {relanceEchue && (
+                          <p className="mb-1 font-bold text-[#d9480f]">
+                            ⏱ Délai dépassé : le stagiaire a-t-il réagi ? Sinon, envoie la relance.
+                          </p>
+                        )}
                         <p>
                           <span className="font-semibold">
                             Relance si pas de réaction sous {relance.delaiMinutes} min :{' '}
@@ -256,7 +347,10 @@ export default function PanneauScenario({ scenario, sessionId, moiId, stagiaires
           <ul className="space-y-4">
             {scenario.victimes.map((v) => {
               const style = STYLE_GRAVITE[v.gravite];
-              const infos = [v.sexe === 'homme' ? 'Homme' : v.sexe === 'femme' ? 'Femme' : null, v.age ? `${v.age} ans` : null]
+              const infos = [
+                v.sexe === 'homme' ? 'Homme' : v.sexe === 'femme' ? 'Femme' : null,
+                v.age ? `${v.age} ans` : null,
+              ]
                 .filter(Boolean)
                 .join(', ');
               return (
