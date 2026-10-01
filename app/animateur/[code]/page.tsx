@@ -8,6 +8,7 @@ import Chrono from '../../../components/Chrono';
 import GrilleDebriefing from '../../../components/GrilleDebriefing';
 import Journal from '../../../components/Journal';
 import PanneauScenario from '../../../components/PanneauScenario';
+import ProchaineAction from '../../../components/ProchaineAction';
 import TableauSituation from '../../../components/TableauSituation';
 import { trouverScenario } from '../../../lib/scenarios';
 import { envoyerEvenement, useExercice, useMoiId } from '../../../lib/useExercice';
@@ -148,193 +149,177 @@ export default function PageAnimateur() {
   }
 
   return (
-    <main className="min-h-screen bg-[#eef1f4] px-4 py-6 text-[#1b2733]">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm text-[#5b6b7c]">Animation : {moi.pseudo}</p>
-            <h1 className="text-2xl font-bold">{scenario ? scenario.titre : 'Exercice libre'}</h1>
+    <main className="min-h-screen bg-fond text-encre">
+      {/* ---------- Barre de commandement ---------- */}
+      <header className="grid items-center gap-4 bg-nuit px-4 py-3 text-white sm:px-7 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs uppercase tracking-[0.12em] text-brume">FFSS 41 · Simulateur de commandement</span>
+          <h1 className="text-xl font-bold">{scenario ? scenario.titre : 'Exercice libre'}</h1>
+          <p className="text-sm text-[#c3d0dd]">
+            {stagiaires.length === 0
+              ? 'Aucun stagiaire connecté'
+              : `${stagiaires.length} stagiaire${stagiaires.length > 1 ? 's' : ''} : ${stagiaires
+                  .map((s) => `${s.pseudo} · ${libelleRole(s)}`)
+                  .join(' — ')}`}
+          </p>
+        </div>
+        <Chrono evenements={evenements} variante="sombre" />
+        <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+          <div className="flex flex-col lg:items-end">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brume">Code stagiaires</span>
+            <span className="font-mono text-2xl font-semibold tracking-[0.2em]">{code}</span>
           </div>
-          <div className="flex flex-wrap items-stretch gap-3">
-            <Chrono evenements={evenements} />
-            <div className="rounded-lg bg-[#1d3a5f] px-5 py-2 text-white">
-              <p className="text-xs font-semibold uppercase tracking-wide opacity-80">Code stagiaires</p>
-              <p className="font-mono text-3xl font-bold tracking-[0.3em]">{code}</p>
-            </div>
-          </div>
-        </header>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 shadow-sm">
-          {!debut && (
-            <>
-              <button
-                type="button"
-                onClick={demarrer}
-                disabled={pilotage}
-                className="rounded-md bg-[#2f9e44] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
-              >
-                ▶ Démarrer l’exercice
-              </button>
-              <p className="text-sm text-[#5b6b7c]">
-                Attends que tous les stagiaires soient connectés et aient lu leur ordre de mission.
-              </p>
-            </>
-          )}
           {debut && !fin && (
-            <>
-              <button
-                type="button"
-                onClick={terminer}
-                disabled={pilotage}
-                className="rounded-md border-2 border-[#c92a2a] px-5 py-2 font-semibold text-[#c92a2a] disabled:opacity-50"
-              >
-                ■ Terminer l’exercice
-              </button>
-              <p className="text-sm text-[#5b6b7c]">Démarré à {new Date(debut.cree_le).toLocaleTimeString('fr-FR')}.</p>
-            </>
-          )}
-          {fin && (
-            <p className="text-sm text-[#5b6b7c]">
-              Exercice terminé à {new Date(fin.cree_le).toLocaleTimeString('fr-FR')}. Tu peux télécharger le journal
-              pour le débriefing.
-            </p>
+            <button
+              type="button"
+              onClick={terminer}
+              disabled={pilotage}
+              className="h-11 rounded-lg border-2 border-[#ff8787] px-4 font-semibold text-[#ffc9c9] disabled:opacity-50"
+            >
+              Terminer
+            </button>
           )}
         </div>
+      </header>
 
-        {erreur && <p className="mt-4 text-[#d9480f]">{erreur}</p>}
+      {/* ---------- Prochaine action : toujours visible ---------- */}
+      {session && (
+        <ProchaineAction
+          scenario={scenario}
+          sessionId={session.id}
+          moiId={moi.id}
+          stagiaires={stagiaires}
+          evenements={evenements}
+          onDemarrer={demarrer}
+          demarrageEnCours={pilotage}
+        />
+      )}
 
-        {session?.scenario_id && !scenario && (
-          <p className="mt-4 rounded-md border border-[#d9480f] bg-[#fff4ec] px-4 py-3">
-            Le scénario « {session.scenario_id} » est introuvable dans cette version du logiciel. L’exercice continue en
-            mode libre.
-          </p>
+      {(erreur || erreurEnvoi) && <p className="px-4 pt-4 text-intervention sm:px-7">{erreurEnvoi ?? erreur}</p>}
+
+      {session?.scenario_id && !scenario && (
+        <p className="mx-4 mt-4 rounded-lg border border-signal bg-signal-clair px-4 py-3 sm:mx-7">
+          Le scénario « {session.scenario_id} » est introuvable dans cette version du logiciel. L’exercice continue en
+          mode libre.
+        </p>
+      )}
+
+      {/* ---------- Trois colonnes : situation, radio, scénario ---------- */}
+      <div
+        className={`grid gap-5 px-4 py-5 sm:px-7 ${
+          scenario ? 'xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'mx-auto max-w-3xl'
+        }`}
+      >
+        {scenario && session && (
+          <section className="min-w-0" aria-label="Situation">
+            <TableauSituation
+              scenario={scenario}
+              sessionId={session.id}
+              moiId={moi.id}
+              evenements={evenements}
+              vue="animateur"
+              desactive={Boolean(fin)}
+            />
+          </section>
         )}
 
-        <div className={`mt-6 grid gap-6 ${scenario ? 'xl:grid-cols-2' : ''}`}>
-          <div className="space-y-4">
-            <section className="rounded-lg bg-white p-4 shadow-sm">
-              <h2 className="font-semibold">Stagiaires connectés ({stagiaires.length})</h2>
-              {stagiaires.length === 0 ? (
-                <p className="mt-2 text-sm text-[#5b6b7c]">
-                  Personne pour l’instant. Communique le code {code} aux stagiaires.
-                </p>
-              ) : (
-                <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-                  {stagiaires.map((s) => (
-                    <li key={s.id}>
-                      <p className="font-medium">{s.pseudo}</p>
-                      <p className="text-sm text-[#5b6b7c]">{libelleRole(s)}</p>
-                    </li>
-                  ))}
-                </ul>
+        <section className="min-w-0 space-y-4" aria-label="Radio">
+          <Journal
+            evenements={messagesJournal}
+            participants={participants}
+            moiId={moiId}
+            messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
+            onRepondre={repondre}
+          />
+
+          <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
+            <h2 className="font-semibold">Message libre</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {scenario && (
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Parler en tant que</span>
+                  <select className={champ} value={role} onChange={(e) => setRole(e.target.value)}>
+                    <option value="">Animateur (moi)</option>
+                    {scenario.acteurs.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.nom}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-            </section>
-
-            <Journal
-              evenements={messagesJournal}
-              participants={participants}
-              moiId={moiId}
-              messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
-              onRepondre={repondre}
-            />
-
-            <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
-              <h2 className="font-semibold">Message libre</h2>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {scenario && (
-                  <label className="block">
-                    <span className="mb-1 block text-sm font-medium">Parler en tant que</span>
-                    <select className={champ} value={role} onChange={(e) => setRole(e.target.value)}>
-                      <option value="">Animateur (moi)</option>
-                      {scenario.acteurs.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.nom}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium">Destinataire</span>
-                  <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
-                    <option value="tous">Tous les stagiaires</option>
-                    {stagiaires.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {decrireParticipant(s)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium">Type</span>
-                  <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
-                    {TYPES_ANIMATEUR.map((t) => (
-                      <option key={t.valeur} value={t.valeur}>
-                        {t.libelle}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
               <label className="block">
-                <span className="mb-1 block text-sm font-medium">Message</span>
-                <textarea
-                  ref={zoneMessage}
-                  className={`${champ} min-h-24`}
-                  value={texte}
-                  onChange={(e) => setTexte(e.target.value)}
-                  placeholder="Ex. : Du PC manifestation, personne au sol près de la buvette nord, consciente, saigne du front."
-                />
+                <span className="mb-1 block text-sm font-medium">Destinataire</span>
+                <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
+                  <option value="tous">Tous les stagiaires</option>
+                  {stagiaires.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {decrireParticipant(s)}
+                    </option>
+                  ))}
+                </select>
               </label>
-              {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="submit"
-                  disabled={envoi || !texte.trim()}
-                  className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
-                >
-                  Envoyer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exporterJournal(code, evenements, participants)}
-                  disabled={messagesJournal.length === 0}
-                  className="rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
-                >
-                  Télécharger le journal
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {scenario && session && (
-            <div className="space-y-4">
-              <TableauSituation
-                scenario={scenario}
-                sessionId={session.id}
-                moiId={moi.id}
-                evenements={evenements}
-                vue="animateur"
-                desactive={Boolean(fin)}
-              />
-              <PanneauScenario
-                scenario={scenario}
-                sessionId={session.id}
-                moiId={moi.id}
-                stagiaires={stagiaires}
-                evenements={evenements}
-              />
-              <GrilleDebriefing
-                code={code}
-                scenario={scenario}
-                sessionId={session.id}
-                moiId={moi.id}
-                evenements={evenements}
-                participants={participants}
-              />
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Type</span>
+                <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
+                  {TYPES_ANIMATEUR.map((t) => (
+                    <option key={t.valeur} value={t.valeur}>
+                      {t.libelle}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-          )}
-        </div>
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Message</span>
+              <textarea
+                ref={zoneMessage}
+                className={`${champ} min-h-24`}
+                value={texte}
+                onChange={(e) => setTexte(e.target.value)}
+                placeholder="Ex. : Du PC manifestation, personne au sol près de la buvette nord, consciente, saigne du front."
+              />
+            </label>
+            {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="submit"
+                disabled={envoi || !texte.trim()}
+                className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
+              >
+                Envoyer
+              </button>
+              <button
+                type="button"
+                onClick={() => exporterJournal(code, evenements, participants)}
+                disabled={messagesJournal.length === 0}
+                className="rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
+              >
+                Télécharger le journal
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {scenario && session && (
+          <section className="min-w-0 space-y-4" aria-label="Scénario">
+            <PanneauScenario
+              scenario={scenario}
+              sessionId={session.id}
+              moiId={moi.id}
+              stagiaires={stagiaires}
+              evenements={evenements}
+            />
+            <GrilleDebriefing
+              code={code}
+              scenario={scenario}
+              sessionId={session.id}
+              moiId={moi.id}
+              evenements={evenements}
+              participants={participants}
+            />
+          </section>
+        )}
       </div>
     </main>
   );

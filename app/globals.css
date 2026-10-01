@@ -1,26 +1,46 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* =====================================================================
+   Direction artistique « salle de commandement » — simulateur FFSS 41
+   Ces couleurs et polices sont utilisables partout avec Tailwind :
+   bg-nuit, text-marine, border-trait, font-mono…
+   ===================================================================== */
+
+@theme {
+  /* Polices : IBM Plex Sans pour le texte, IBM Plex Mono pour l'opérationnel (T+, codes, n°) */
+  --font-sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  /* Structure */
+  --color-nuit: #0f1e2e; /* barre de commandement */
+  --color-marine: #16324f; /* boutons et éléments principaux */
+  --color-encre: #14202e; /* texte principal */
+  --color-doux: #4a5a6a; /* texte secondaire */
+  --color-brume: #9fb3c8; /* petits libellés sur fond sombre */
+  --color-fond: #f3f5f8; /* fond de page */
+  --color-voile: #eef1f4; /* fonds légers */
+  --color-trait: #d5dce4; /* bordures */
+
+  /* Action de l'animateur */
+  --color-signal: #c2410c;
+  --color-signal-clair: #fff4ec;
+
+  /* Statuts des moyens */
+  --color-dispo: #2b8a3e;
+  --color-route: #c2410c;
+  --color-intervention: #c92a2a;
+  --color-evacuation: #6741d9;
+  --color-indispo: #5b6b7c;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-fond);
+  color: var(--color-encre);
+  font-family: var(--font-sans);
+}
+
+/* Les chiffres gardent tous la même largeur : le chronomètre ne « danse » pas */
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
