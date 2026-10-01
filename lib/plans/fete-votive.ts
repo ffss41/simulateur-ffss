@@ -87,4 +87,114 @@ export const planFeteVotive: PlanScenario = {
   },
 
   pointEvacuation: { x: 500, y: 22 },
+
+  // Les évacuations partent vers l'hôpital, en bord de carte, par la route
+  hopital: { libelle: 'CH de Blois', position: { x: 960, y: 22 } },
+
+  /* ---------- Intervenants extérieurs animés ---------- */
+  figurants: [
+    { id: 'police', libelle: 'POLICE', nom: 'Forces de l’ordre', type: 'police' },
+    { id: 'orga', libelle: 'ORGA', nom: 'M. Durand, organisateur', type: 'organisateur' },
+    { id: 'vsav', libelle: 'VSAV', nom: 'VSAV des sapeurs-pompiers', type: 'vsav' },
+    { id: 'smur', libelle: 'SMUR', nom: 'SMUR', type: 'smur' },
+    { id: 'cos', libelle: 'COS', nom: 'Commandant des opérations de secours', type: 'cos' },
+  ],
+
+  /* ---------- Déroulé des animations ---------- */
+  etapes: [
+    {
+      id: 'c01',
+      libelle: 'Les forces de l’ordre arrivent par la route et se rendent à la buvette',
+      declencheur: { injection: 'i05', decalageSecondes: 120 },
+      action: {
+        type: 'arriver',
+        figurant: 'police',
+        depuis: { position: { x: 40, y: 22 } },
+        vers: { position: { x: 262, y: 350 } },
+        dureeSecondes: 30,
+      },
+    },
+    {
+      id: 'c02',
+      libelle: 'L’organisateur va préparer l’entrée nord',
+      declencheur: { injection: 'i06', decalageSecondes: 60 },
+      action: {
+        type: 'arriver',
+        figurant: 'orga',
+        depuis: { position: { x: 865, y: 490 } },
+        vers: { repere: 'entree-nord', decalage: { x: 55, y: 32 } },
+        dureeSecondes: 30,
+      },
+    },
+    {
+      id: 'c03',
+      libelle: 'Le VSAV arrive à l’entrée nord',
+      declencheur: { injection: 'i11', decalageSecondes: -10 },
+      action: {
+        type: 'arriver',
+        figurant: 'vsav',
+        depuis: { position: { x: 40, y: 22 } },
+        vers: { repere: 'entree-nord', decalage: { x: -40, y: 40 } },
+        dureeSecondes: 10,
+      },
+    },
+    {
+      id: 'c04',
+      libelle: 'Le SMUR arrive à l’entrée nord',
+      declencheur: { injection: 'i11', decalageSecondes: -10 },
+      action: {
+        type: 'arriver',
+        figurant: 'smur',
+        depuis: { position: { x: 10, y: 22 } },
+        vers: { repere: 'entree-nord', decalage: { x: 25, y: 40 } },
+        dureeSecondes: 10,
+      },
+    },
+    {
+      id: 'c05',
+      libelle: 'Le COS arrive à l’entrée nord',
+      declencheur: { injection: 'i11', decalageSecondes: -10 },
+      action: {
+        type: 'arriver',
+        figurant: 'cos',
+        depuis: { position: { x: 0, y: 22 } },
+        vers: { repere: 'entree-nord', decalage: { x: 90, y: 40 } },
+        dureeSecondes: 10,
+      },
+    },
+    {
+      id: 'c06',
+      libelle: 'Le VSAV rejoint l’arrêt cardiaque (intervention des autos-tamponneuses)',
+      declencheur: { injection: 'i11', decalageSecondes: 0 },
+      action: {
+        type: 'aller',
+        figurant: 'vsav',
+        vers: { victime: 'v3', decalage: { x: -80, y: 8 } },
+        dureeSecondes: 20,
+      },
+    },
+    {
+      id: 'c07',
+      libelle: 'Le SMUR rejoint l’arrêt cardiaque',
+      declencheur: { injection: 'i11', decalageSecondes: 0 },
+      action: {
+        type: 'aller',
+        figurant: 'smur',
+        vers: { victime: 'v3', decalage: { x: 80, y: 8 } },
+        dureeSecondes: 20,
+      },
+    },
+    {
+      id: 'c08',
+      libelle: 'Le COS se rend au poste de secours',
+      declencheur: { injection: 'i11', decalageSecondes: 0 },
+      action: { type: 'aller', figurant: 'cos', vers: { moyen: 'ps', decalage: { x: 0, y: -42 } }, dureeSecondes: 25 },
+    },
+    {
+      id: 'c09',
+      libelle: 'Feu d’artifice',
+      declencheur: { injection: 'i13', decalageSecondes: 20 },
+      action: { type: 'feu_artifice', zone: 'tir', dureeSecondes: 60 },
+    },
+  ],
 };

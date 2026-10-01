@@ -142,6 +142,7 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
             scenario={scenario}
             plan={scenario.plan}
             situation={situation}
+            evenements={evenements}
             sessionId={sessionId}
             moiId={moiId}
             vue={vue}

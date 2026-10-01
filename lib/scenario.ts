@@ -165,6 +165,48 @@ export type Repere = {
   position: Position;
 };
 
+/* ---------- Scénographie de la carte : intervenants extérieurs animés ---------- */
+
+export type TypeFigurant = 'police' | 'organisateur' | 'vsav' | 'smur' | 'cos' | 'autre';
+
+/** Intervenant extérieur visible sur la carte (non commandé par le stagiaire) */
+export type Figurant = {
+  id: string;
+  /** Texte court affiché sur la carte, ex. « POLICE » */
+  libelle: string;
+  /** Nom complet, ex. « Forces de l’ordre » */
+  nom: string;
+  type: TypeFigurant;
+};
+
+/** Un lieu sur la carte : une position, ou un repère, une victime ou un moyen (avec un petit décalage éventuel) */
+export type Cible =
+  | { position: Position }
+  | { repere: string; decalage?: Position }
+  | { victime: string; decalage?: Position }
+  | { moyen: string; decalage?: Position };
+
+/**
+ * Moment du déclenchement, par rapport à un message de la chronologie :
+ * - décalage positif ou nul : après l'ENVOI réel du message ;
+ * - décalage négatif : avant l'heure PRÉVUE du message au chronomètre (ou dès son envoi s'il part plus tôt).
+ */
+export type Declencheur = { injection: string; decalageSecondes: number };
+
+export type ActionCarte =
+  | { type: 'arriver'; figurant: string; depuis: Cible; vers: Cible; dureeSecondes: number }
+  | { type: 'aller'; figurant: string; vers: Cible; dureeSecondes: number }
+  | { type: 'partir'; figurant: string; vers: Cible; dureeSecondes: number }
+  | { type: 'feu_artifice'; zone: string; dureeSecondes: number };
+
+export type EtapeCarte = {
+  id: string;
+  /** Description pour l'animateur, ex. « Les forces de l’ordre arrivent à la buvette » */
+  libelle: string;
+  declencheur: Declencheur;
+  action: ActionCarte;
+};
+
 export type PlanScenario = {
   /** Taille du plan en points (le plan s'adapte ensuite à l'écran) */
   largeur: number;
@@ -178,6 +220,12 @@ export type PlanScenario = {
   positionsVictimes: Record<string, Position>;
   /** Où se placent les moyens partis en évacuation */
   pointEvacuation: Position;
+  /** Centre hospitalier vers lequel partent les évacuations (en bord de carte) */
+  hopital?: { libelle: string; position: Position };
+  /** Intervenants extérieurs animés sur la carte */
+  figurants?: Figurant[];
+  /** Déroulé des animations de la carte */
+  etapes?: EtapeCarte[];
 };
 
 /* ---------- Le scénario complet ---------- */

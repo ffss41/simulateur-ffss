@@ -3,14 +3,26 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { enregistrerMouvement, infosStatut, moyensEngageables, STATUTS_MOYEN } from '../lib/situation';
+import { calculerScenographie, declencherEtape } from '../lib/carte';
+import type { EtatEtape } from '../lib/carte';
+import { trouverFin, useMaintenant } from '../lib/deroule';
 import type { EtatIntervention, Situation } from '../lib/situation';
-import type { CouleurReperage, Moyen, PlanScenario, Position, Scenario, StyleZone } from '../lib/scenario';
-import type { StatutMoyen } from '../lib/types';
+import type {
+  CouleurReperage,
+  Moyen,
+  PlanScenario,
+  Position,
+  Scenario,
+  StyleZone,
+  TypeFigurant,
+} from '../lib/scenario';
+import type { Evenement, StatutMoyen } from '../lib/types';
 
 type Props = {
   scenario: Scenario;
   plan: PlanScenario;
   situation: Situation;
+  evenements: Evenement[];
   sessionId: string;
   moiId: string;
   vue: 'animateur' | 'stagiaire';
@@ -44,6 +56,46 @@ const LIBELLE_GRAVITE: Record<CouleurReperage, string> = {
   rouge: 'rouge',
   noir: 'noir',
 };
+
+/** Couleur des intervenants extérieurs (pastilles blanches bordées de couleur) */
+const COULEUR_FIGURANT: Record<TypeFigurant, string> = {
+  police: '#1c3faa',
+  organisateur: '#495057',
+  vsav: '#e03131',
+  smur: '#e8590c',
+  cos: '#a61e4d',
+  autre: '#495057',
+};
+
+/** Couleurs et positions des gerbes du feu d'artifice (en proportion de la zone) */
+const GERBES = [
+  { x: 0.15, y: 0.2, couleur: '#f03e3e', debut: '0s' },
+  { x: 0.4, y: -0.6, couleur: '#fab005', debut: '0.4s' },
+  { x: 0.62, y: 0.1, couleur: '#4dabf7', debut: '0.8s' },
+  { x: 0.85, y: -0.4, couleur: '#be4bdb', debut: '0.2s' },
+  { x: 0.3, y: -0.2, couleur: '#51cf66', debut: '1.1s' },
+  { x: 0.75, y: 0.35, couleur: '#ff922b', debut: '0.6s' },
+];
+
+/** « 2 min après l'envoi de T+14 », « 10 s avant T+34 (chronomètre) »… */
+function decrireDeclencheur(etape: EtatEtape['etape'], scenario: Scenario): string {
+  const minute = scenario.chronologie.find((i) => i.id === etape.declencheur.injection)?.minute;
+  const repere = minute === undefined ? etape.declencheur.injection : `T+${minute}`;
+  const secondes = Math.abs(etape.declencheur.decalageSecondes);
+  const duree =
+    secondes < 60
+      ? `${secondes} s`
+      : secondes % 60 === 0
+        ? `${secondes / 60} min`
+        : `${Math.floor(secondes / 60)} min ${secondes % 60} s`;
+  if (etape.declencheur.decalageSecondes === 0) return `À l’envoi de ${repere}`;
+  if (etape.declencheur.decalageSecondes > 0) return `${duree} après l’envoi de ${repere}`;
+  return `${duree} avant ${repere} (chronomètre)`;
+}
+
+function heureLongue(ms: number): string {
+  return new Date(ms).toLocaleTimeString('fr-FR');
+}
 
 /** Décalages autour d'une intervention, pour ne pas superposer plusieurs moyens */
 const DECALAGES: Position[] = [
@@ -80,10 +132,34 @@ function activerAuClavier(action: () => void) {
   };
 }
 
-export default function CarteSituation({ scenario, plan, situation, sessionId, moiId, vue, desactive }: Props) {
+export default function CarteSituation({
+  scenario,
+  plan,
+  situation,
+  evenements,
+  sessionId,
+  moiId,
+  vue,
+  desactive,
+}: Props) {
   const [selection, setSelection] = useState<{ type: 'moyen' | 'intervention'; id: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+
+  // Horloge de la carte : avance chaque seconde, et s'arrête à la fin de l'exercice
+  const fin = trouverFin(evenements);
+  const horloge = useMaintenant(!fin);
+  const maintenant = fin ? new Date(fin.cree_le).getTime() : horloge;
+  const scenographie = calculerScenographie(scenario, plan, evenements, maintenant);
+  const [declenchement, setDeclenchement] = useState<string | null>(null);
+
+  async function declencher(etat: EtatEtape) {
+    setDeclenchement(etat.etape.id);
+    setErreur(null);
+    const probleme = await declencherEtape(sessionId, moiId, etat.etape);
+    if (probleme) setErreur(probleme);
+    setDeclenchement(null);
+  }
 
   const moyens = moyensEngageables(scenario);
   const poste = scenario.moyens.find((m) => m.type === 'poste');
@@ -101,6 +177,8 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
     const intervention = ouvertes.find((i) => i.id === etat?.interventionId);
     if (!etat || !intervention) {
       if (etat?.statut === 'evacuation') {
+        // Parti vers l'hôpital (en bord de carte), ou vers le point d'évacuation s'il n'y a pas d'hôpital
+        if (plan.hopital) return { position: plan.hopital.position, trajet: [positionBase(m), plan.hopital.position] };
         const rang = moyens.filter((x) => situation.moyens.get(x.id)?.statut === 'evacuation').indexOf(m);
         const d = DECALAGES[Math.max(0, rang) % DECALAGES.length];
         return { position: { x: plan.pointEvacuation.x + d.x, y: plan.pointEvacuation.y + 16 } };
@@ -117,6 +195,7 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
       return { position: { x: lieu.x + d.x, y: lieu.y + d.y } };
     }
     if (etat.statut === 'evacuation') {
+      if (plan.hopital) return { position: plan.hopital.position, trajet: [lieu, plan.hopital.position] };
       return { position: milieu(lieu, plan.pointEvacuation), trajet: [lieu, plan.pointEvacuation] };
     }
     return { position: positionBase(m) };
@@ -158,7 +237,7 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
           onClick={() => setSelection(null)}
         >
           <defs>
-            <style>{`.moyen { transition: transform 0.8s ease; }`}</style>
+            <style>{`.moyen { transition: transform 0.8s ease; } .moyen.evacuation { transition: transform 12s linear; } .figurant { transition: transform 1.1s linear; }`}</style>
           </defs>
 
           {/* Fond */}
@@ -231,6 +310,97 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
               </text>
             </g>
           ))}
+
+          {/* Centre hospitalier (destination des évacuations) : panneau sous la route */}
+          {plan.hopital && (
+            <g>
+              <rect
+                x={plan.hopital.position.x - 80}
+                y={plan.hopital.position.y + 26}
+                width={110}
+                height={26}
+                rx={4}
+                fill="#ffffff"
+                stroke="#1d3a5f"
+                strokeWidth={2}
+              />
+              <text
+                x={plan.hopital.position.x - 25}
+                y={plan.hopital.position.y + 44}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={700}
+                fill="#1d3a5f"
+              >
+                {`↗ ${plan.hopital.libelle}`}
+              </text>
+            </g>
+          )}
+
+          {/* Feux d'artifice en cours */}
+          {scenographie.feux.map((idZone) => {
+            const zone = plan.zones.find((z) => z.id === idZone);
+            if (!zone || zone.forme !== 'rect') return null;
+            return (
+              <g key={`feu-${idZone}`} pointerEvents="none">
+                {GERBES.map((g, n) => {
+                  const cx = zone.x + zone.largeur * g.x;
+                  const cy = zone.y + zone.hauteur * g.y;
+                  return (
+                    <g key={n}>
+                      {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+                        <line
+                          key={angle}
+                          x1={cx}
+                          y1={cy}
+                          x2={cx + Math.cos((angle * Math.PI) / 180) * 34}
+                          y2={cy + Math.sin((angle * Math.PI) / 180) * 34}
+                          stroke={g.couleur}
+                          strokeWidth={3}
+                          strokeLinecap="round"
+                          opacity={0}
+                        >
+                          <animate
+                            attributeName="opacity"
+                            values="0;1;0"
+                            dur="1.6s"
+                            begin={g.debut}
+                            repeatCount="indefinite"
+                          />
+                        </line>
+                      ))}
+                      <circle cx={cx} cy={cy} r={4} fill={g.couleur} opacity={0}>
+                        <animate
+                          attributeName="r"
+                          values="2;40;2"
+                          dur="1.6s"
+                          begin={g.debut}
+                          repeatCount="indefinite"
+                        />
+                        <animate
+                          attributeName="opacity"
+                          values="1;0;1"
+                          dur="1.6s"
+                          begin={g.debut}
+                          repeatCount="indefinite"
+                        />
+                      </circle>
+                    </g>
+                  );
+                })}
+                <text
+                  x={zone.x + zone.largeur / 2}
+                  y={zone.y - 8}
+                  textAnchor="middle"
+                  fontSize={14}
+                  fontWeight={800}
+                  fill="#d9480f"
+                >
+                  Feu d’artifice en cours
+                </text>
+              </g>
+            );
+          })}
 
           {/* Poste de secours (volontairement sans croix rouge, emblème protégé) */}
           {poste && (
@@ -317,6 +487,37 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
             );
           })}
 
+          {/* Intervenants extérieurs (forces de l'ordre, VSAV, SMUR…) */}
+          {scenographie.figurants
+            .filter((f) => f.visible)
+            .map(({ figurant, position }) => {
+              const couleur = COULEUR_FIGURANT[figurant.type];
+              const largeur = Math.max(46, figurant.libelle.length * 10 + 16);
+              return (
+                <g
+                  key={figurant.id}
+                  className="figurant"
+                  style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
+                  pointerEvents="none"
+                >
+                  <title>{figurant.nom}</title>
+                  <rect
+                    x={-largeur / 2}
+                    y={-12}
+                    width={largeur}
+                    height={24}
+                    rx={4}
+                    fill="#ffffff"
+                    stroke={couleur}
+                    strokeWidth={3}
+                  />
+                  <text x={0} y={5} textAnchor="middle" fontSize={12} fontWeight={800} fill={couleur}>
+                    {figurant.libelle}
+                  </text>
+                </g>
+              );
+            })}
+
           {/* Moyens */}
           {moyens.map((m) => {
             const etat = situation.moyens.get(m.id);
@@ -328,7 +529,7 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
             return (
               <g
                 key={m.id}
-                className="moyen cursor-pointer focus:outline-none"
+                className={`moyen cursor-pointer focus:outline-none ${etat?.statut === 'evacuation' ? 'evacuation' : ''}`}
                 style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
                 role="button"
                 tabIndex={0}
@@ -383,6 +584,12 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
           <span className="inline-block h-3 w-3 rounded-full border-2 border-[#c92a2a]" />
           Intervention sans moyen
         </span>
+        {(plan.figurants ?? []).length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-3 w-4 rounded-sm border-2 border-[#1c3faa] bg-white" />
+            Intervenant extérieur
+          </span>
+        )}
       </div>
 
       {/* Panneau d'information sous la carte */}
@@ -472,6 +679,46 @@ export default function CarteSituation({ scenario, plan, situation, sessionId, m
           </div>
         )}
       </div>
+
+      {/* Animations prévues : réservé à l'animateur, avec déclenchement manuel */}
+      {vue === 'animateur' && scenographie.etapes.length > 0 && (
+        <details className="rounded-md border border-[#e3e8ee] px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            Animations de la carte ({scenographie.etapes.filter((e) => e.jouee).length} / {scenographie.etapes.length}{' '}
+            jouées)
+          </summary>
+          <ul className="mt-2 space-y-2">
+            {scenographie.etapes.map((e) => (
+              <li
+                key={e.etape.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e8ee] pt-2"
+              >
+                <div>
+                  <p className="font-medium">{e.etape.libelle}</p>
+                  <p className="text-xs text-[#5b6b7c]">
+                    {decrireDeclencheur(e.etape, scenario)} ·{' '}
+                    {e.jouee && e.heure !== null
+                      ? `joué à ${heureLongue(e.heure)}${e.manuelle ? ' (déclenché à la main)' : ''}`
+                      : e.heure !== null
+                        ? `prévu à ${heureLongue(e.heure)}`
+                        : 'en attente du message'}
+                  </p>
+                </div>
+                {!e.jouee && !desactive && (
+                  <button
+                    type="button"
+                    disabled={declenchement !== null}
+                    onClick={() => declencher(e)}
+                    className="rounded-md border border-[#d9480f] px-3 py-1 text-xs font-semibold text-[#d9480f] disabled:opacity-50"
+                  >
+                    {declenchement === e.etape.id ? 'Déclenchement…' : 'Déclencher maintenant'}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

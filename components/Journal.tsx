@@ -22,14 +22,16 @@ export default function Journal({ evenements, participants, moiId, messageVide, 
   }, [evenements.length]);
 
   const trouver = (id: string | null) => participants.find((p) => p.id === id);
+  // Les animations de la carte ne s'affichent pas dans le journal
+  const affiches = evenements.filter((ev) => ev.type !== 'carte');
 
   return (
     <div ref={zone} className="h-[55vh] overflow-y-auto rounded-lg border border-[#c9d2dc] bg-white" aria-live="polite">
-      {evenements.length === 0 ? (
+      {affiches.length === 0 ? (
         <p className="p-6 text-[#5b6b7c]">{messageVide}</p>
       ) : (
         <ol className="divide-y divide-[#e3e8ee]">
-          {evenements.map((ev) => {
+          {affiches.map((ev) => {
             const auteur = trouver(ev.auteur_id);
             const deMoi = ev.auteur_id === moiId;
             const deLAnimateur = auteur?.role === 'animateur';

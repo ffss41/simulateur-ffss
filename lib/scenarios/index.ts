@@ -1,4 +1,4 @@
-import type { Scenario } from '../scenario';
+import type { Cible, Scenario } from '../scenario';
 import { planFeteVotive } from '../plans/fete-votive';
 import { feteVotiveChefPoste } from './fete-votive-chef-poste';
 
@@ -86,6 +86,43 @@ export function verifierScenario(s: Scenario): string[] {
     }
     for (const id of Object.keys(s.plan.positionsVictimes)) {
       if (!idsVictimes.has(id)) problemes.push(`Plan : position donnée pour une victime inconnue « ${id} ».`);
+    }
+
+    // Animations de la carte : messages, intervenants, lieux et zones doivent exister
+    const plan = s.plan;
+    const idsInjections = new Set(s.chronologie.map((i) => i.id));
+    const idsFigurants = new Set((plan.figurants ?? []).map((f) => f.id));
+    const idsZones = new Set(plan.zones.map((z) => z.id));
+    const idsReperes = new Set(plan.reperes.map((r) => r.id));
+    doublons(
+      (plan.etapes ?? []).map((e) => e.id),
+      'Carte',
+    );
+    const verifierCible = (etape: string, cible: Cible) => {
+      if ('repere' in cible && !idsReperes.has(cible.repere)) {
+        problemes.push(`Carte « ${etape} » : le repère « ${cible.repere} » n’existe pas.`);
+      }
+      if ('victime' in cible && !plan.positionsVictimes[cible.victime]) {
+        problemes.push(`Carte « ${etape} » : la victime « ${cible.victime} » n’a pas de position.`);
+      }
+      if ('moyen' in cible && !plan.positionsMoyens[cible.moyen]) {
+        problemes.push(`Carte « ${etape} » : le moyen « ${cible.moyen} » n’a pas de position.`);
+      }
+    };
+    for (const e of plan.etapes ?? []) {
+      if (!idsInjections.has(e.declencheur.injection)) {
+        problemes.push(`Carte « ${e.id} » : le message « ${e.declencheur.injection} » n’existe pas.`);
+      }
+      if (e.action.type === 'feu_artifice') {
+        if (!idsZones.has(e.action.zone))
+          problemes.push(`Carte « ${e.id} » : la zone « ${e.action.zone} » n’existe pas.`);
+        continue;
+      }
+      if (!idsFigurants.has(e.action.figurant)) {
+        problemes.push(`Carte « ${e.id} » : l’intervenant « ${e.action.figurant} » n’existe pas.`);
+      }
+      verifierCible(e.id, e.action.vers);
+      if (e.action.type === 'arriver') verifierCible(e.id, e.action.depuis);
     }
   }
 

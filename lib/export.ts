@@ -149,8 +149,8 @@ export async function exporterJournal(code: string, evenements: Evenement[], par
   const fin = trouverFin(evenements);
   const heureDebut = debut ? new Date(debut.cree_le).getTime() : null;
   const duree = tempsEcoule(evenements, Date.now());
-  // Les évaluations du débriefing ne font pas partie de la main courante
-  const messages = evenements.filter((ev) => ev.type !== 'evaluation');
+  // Les évaluations du débriefing et les animations de la carte ne font pas partie de la main courante
+  const messages = evenements.filter((ev) => ev.type !== 'evaluation' && ev.type !== 'carte');
   const dateReference = debut ? new Date(debut.cree_le) : messages[0] ? new Date(messages[0].cree_le) : new Date();
 
   let y = dessinerEnTete(doc, 'Main courante d’exercice', `Exercice ${code} · ${dateLongue(dateReference)}`);

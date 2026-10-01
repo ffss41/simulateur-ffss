@@ -45,6 +45,8 @@ export type ContenuEvenement = {
   statut_moyen?: StatutMoyen;
   intervention_id?: string | null;
   issue?: string;
+  // Carte : étape d'animation déclenchée à la main par l'animateur
+  etape_id?: string;
 };
 
 export type StatutMoyen = 'disponible' | 'en_route' | 'sur_place' | 'evacuation' | 'indisponible';
@@ -94,6 +96,7 @@ export const TYPES_SYSTEME = [
   { valeur: 'evaluation', libelle: 'Évaluation' },
   { valeur: 'mouvement', libelle: 'Mouvement de moyen' },
   { valeur: 'intervention', libelle: 'Intervention' },
+  { valeur: 'carte', libelle: 'Animation de la carte' },
 ] as const;
 
 const TOUS_LES_TYPES: readonly { valeur: string; libelle: string }[] = [
