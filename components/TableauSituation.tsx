@@ -34,20 +34,30 @@ const COULEUR_GRAVITE: Record<CouleurReperage, string> = {
   noir: '#1b1b1b',
 };
 
-const champ = 'w-full rounded-md border border-[#c9d2dc] bg-white px-2 py-1.5 text-sm text-[#1b2733]';
+const champ =
+  'h-10 w-full rounded-lg border border-[#c3ccd6] bg-white px-2 text-sm text-encre focus:ring-2 focus:ring-marine focus:outline-none';
+
+/** Couleurs des pastilles de statut, assez foncées pour un texte blanc lisible */
+const FOND_PASTILLE: Record<StatutMoyen, string> = {
+  disponible: '#2b8a3e',
+  en_route: '#c2410c',
+  sur_place: '#c92a2a',
+  evacuation: '#6741d9',
+  indisponible: '#5b6b7c',
+};
 
 function heure(iso: string | null): string {
   return iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
 }
 
-function Pastille({ statut }: { statut: StatutMoyen }) {
-  const infos = infosStatut(statut);
+function Pastille({ statut, suffixe }: { statut: StatutMoyen; suffixe?: string }) {
   return (
     <span
-      className="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold text-white"
-      style={{ backgroundColor: infos.couleur }}
+      className="inline-block shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-white"
+      style={{ backgroundColor: FOND_PASTILLE[statut] }}
     >
-      {infos.libelle}
+      {infosStatut(statut).libelle}
+      {suffixe}
     </span>
   );
 }
@@ -115,29 +125,232 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
   const indicatif = (id: string) => moyens.find((m) => m.id === id)?.indicatif ?? id;
   // Numéro de chaque intervention, dans l'ordre d'ouverture (le même que sur la carte)
   const numero = (id: string) => situation.interventions.findIndex((i) => i.id === id) + 1;
-  const libelleIntervention = (id: string | null) => situation.interventions.find((i) => i.id === id)?.libelle;
+
+  const boutonSecondaire =
+    'h-9 shrink-0 rounded-lg border border-marine px-3 text-sm font-semibold text-marine disabled:opacity-50';
+  const boutonPrincipal = 'h-10 rounded-lg bg-marine px-4 text-sm font-semibold text-white disabled:opacity-50';
+  const titreCadre = 'text-[13px] font-bold tracking-[0.08em] text-marine uppercase';
+
+  const blocMoyens = (
+    <div className="flex flex-col gap-3 rounded-xl border border-trait bg-white p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className={titreCadre}>Moyens</h3>
+        {!scenario.plan && (
+          <span className="text-sm text-doux">
+            {disponibles.length} / {moyens.length} disponible{disponibles.length > 1 ? 's' : ''}
+          </span>
+        )}
+      </div>
+      <ul className="flex flex-col divide-y divide-voile">
+        {moyens.map((m) => {
+          const etat = situation.moyens.get(m.id);
+          if (!etat) return null;
+          const enEdition = moyenEnEdition === m.id;
+          const surIntervention =
+            etat.interventionId && STATUTS_SUR_INTERVENTION.includes(etat.statut) ? etat.interventionId : null;
+
+          return (
+            <li key={m.id} className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-col">
+                  <span className="font-semibold">{m.indicatif}</span>
+                  {etat.depuis && <span className="text-xs text-doux">depuis {heure(etat.depuis)}</span>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Pastille statut={etat.statut} suffixe={surIntervention ? ` · n°${numero(surIntervention)}` : ''} />
+                  {!desactive && !enEdition && (
+                    <button type="button" onClick={() => ouvrirEdition(m.id)} className={boutonSecondaire}>
+                      {etat.statut === 'disponible' ? 'Engager' : 'Modifier'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {enEdition && (
+                <div className="flex flex-col gap-2 rounded-lg bg-voile p-3">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-doux">
+                    Nouveau statut
+                    <select
+                      className={champ}
+                      value={nouveauStatut}
+                      onChange={(e) => setNouveauStatut(e.target.value as StatutMoyen)}
+                    >
+                      {STATUTS_MOYEN.map((st) => (
+                        <option key={st.valeur} value={st.valeur}>
+                          {st.libelle}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {besoinIntervention && (
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-doux">
+                      Intervention
+                      <select
+                        className={champ}
+                        value={nouvelleIntervention}
+                        onChange={(e) => setNouvelleIntervention(e.target.value)}
+                      >
+                        <option value="">— Choisir —</option>
+                        {ouvertes.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            n°{numero(i.id)} · {i.libelle}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {besoinIntervention && ouvertes.length === 0 && (
+                    <p className="text-xs text-doux">Aucune intervention en cours pour l’instant.</p>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="button" onClick={validerMouvement} disabled={enCours} className={boutonPrincipal}>
+                      Valider
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMoyenEnEdition(null)}
+                      className="h-10 px-3 text-sm font-semibold text-doux"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
+  const blocInterventions = (
+    <div className="flex flex-col gap-3 rounded-xl border border-trait bg-white p-4">
+      <h3 className={titreCadre}>Interventions ({ouvertes.length})</h3>
+      {ouvertes.length === 0 ? (
+        <p className="text-sm text-doux">Aucune intervention en cours.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-voile">
+          {ouvertes.map((i) => (
+            <li key={i.id} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  {vue === 'animateur' && (
+                    <span
+                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: COULEUR_GRAVITE[i.victime.gravite] }}
+                      title={`Gravité réelle : ${i.victime.gravite}`}
+                    />
+                  )}
+                  <span className="font-mono font-semibold">n°{numero(i.id)}</span>
+                  <span className="text-sm">{i.libelle}</span>
+                </div>
+                {!desactive && interventionACloturer !== i.id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInterventionACloturer(i.id);
+                      setMoyenEnEdition(null);
+                      setIssue(ISSUES_INTERVENTION[0]);
+                    }}
+                    className="h-9 shrink-0 rounded-lg border border-[#8a99a8] px-3 text-sm font-semibold text-doux"
+                  >
+                    Clôturer
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-doux">
+                depuis {heure(i.ouverteLe)} ·{' '}
+                {i.moyensIds.length > 0 ? (
+                  <span>{i.moyensIds.map(indicatif).join(', ')}</span>
+                ) : (
+                  <span className="font-bold text-intervention">aucun moyen engagé</span>
+                )}
+              </p>
+
+              {interventionACloturer === i.id && (
+                <div className="flex flex-col gap-2 rounded-lg bg-voile p-3">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-doux">
+                    Issue de l’intervention
+                    <select className={champ} value={issue} onChange={(e) => setIssue(e.target.value)}>
+                      {ISSUES_INTERVENTION.map((texte) => (
+                        <option key={texte} value={texte}>
+                          {texte}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {i.moyensIds.length > 0 && (
+                    <p className="text-xs text-doux">
+                      Pense ensuite à remettre {i.moyensIds.map(indicatif).join(', ')} en « Disponible ».
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => validerCloture(i)}
+                      disabled={enCours}
+                      className={boutonPrincipal}
+                    >
+                      Clôturer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInterventionACloturer(null)}
+                      className="h-10 px-3 text-sm font-semibold text-doux"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {terminees.length > 0 && (
+        <details className="border-t border-voile pt-2">
+          <summary className="cursor-pointer text-xs font-bold tracking-[0.08em] text-doux uppercase">
+            Terminées ({terminees.length})
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">
+            {terminees.map((i) => (
+              <li key={i.id}>
+                <span className="font-mono font-semibold">n°{numero(i.id)}</span> {i.libelle}
+                <span className="text-doux">
+                  {' '}
+                  · {i.issue} · {heure(i.clotureLe)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
 
   return (
-    <section className="rounded-lg bg-white shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e3e8ee] p-4">
-        <h2 className="text-lg font-bold">Tableau de situation</h2>
-        <p className="text-sm text-[#5b6b7c]">
-          {disponibles.length} / {moyens.length} moyen{moyens.length > 1 ? 's' : ''} disponible
-          {disponibles.length > 1 ? 's' : ''}
+    <div className="flex flex-col gap-4">
+      {disponibles.length === 0 && (
+        <p
+          role="alert"
+          className="rounded-xl border-2 border-intervention bg-[#fff5f5] px-4 py-3 text-sm font-bold text-intervention"
+        >
+          ⚠ Plus aucun moyen disponible : la continuité du dispositif n’est plus assurée.
         </p>
-      </header>
+      )}
 
-      <div className="space-y-5 p-4">
-        {disponibles.length === 0 && (
-          <p className="rounded-md border-2 border-[#c92a2a] bg-[#fff5f5] px-3 py-2 text-sm font-bold text-[#c92a2a]">
-            ⚠ Plus aucun moyen disponible : la continuité du dispositif n’est plus assurée.
-          </p>
-        )}
+      {erreur && <p className="text-sm text-intervention">{erreur}</p>}
 
-        {erreur && <p className="text-sm text-[#c92a2a]">{erreur}</p>}
-
-        {/* ---------- Carte (si le scénario a un plan) ---------- */}
-        {scenario.plan && (
+      {scenario.plan && (
+        <section className="overflow-hidden rounded-xl border border-trait bg-white">
+          <div className="flex items-center justify-between gap-2 px-4 py-3">
+            <h2 className="text-base font-bold">Plan du dispositif</h2>
+            <span className="text-sm text-doux">
+              {disponibles.length} / {moyens.length} moyen{moyens.length > 1 ? 's' : ''} disponible
+              {disponibles.length > 1 ? 's' : ''}
+            </span>
+          </div>
           <CarteSituation
             scenario={scenario}
             plan={scenario.plan}
@@ -148,216 +361,13 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
             vue={vue}
             desactive={desactive}
           />
-        )}
+        </section>
+      )}
 
-        {/* ---------- Moyens ---------- */}
-        <div>
-          <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-[#1d3a5f]">Moyens</h3>
-          <ul className="space-y-2">
-            {moyens.map((m) => {
-              const etat = situation.moyens.get(m.id);
-              if (!etat) return null;
-              const enEdition = moyenEnEdition === m.id;
-              const surIntervention = libelleIntervention(etat.interventionId);
-
-              return (
-                <li key={m.id} className="rounded-md border border-[#e3e8ee] p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{m.indicatif}</span>
-                      <Pastille statut={etat.statut} />
-                      {etat.depuis && <span className="text-xs text-[#5b6b7c]">depuis {heure(etat.depuis)}</span>}
-                    </div>
-                    {!desactive && !enEdition && (
-                      <button
-                        type="button"
-                        onClick={() => ouvrirEdition(m.id)}
-                        className="rounded-md border border-[#1d3a5f] px-3 py-1 text-sm font-semibold text-[#1d3a5f]"
-                      >
-                        {etat.statut === 'disponible' ? 'Engager' : 'Modifier'}
-                      </button>
-                    )}
-                  </div>
-
-                  {surIntervention && STATUTS_SUR_INTERVENTION.includes(etat.statut) && (
-                    <p className="mt-1 text-sm">
-                      Sur : n°{numero(etat.interventionId ?? '')} · {surIntervention}
-                    </p>
-                  )}
-
-                  {enEdition && (
-                    <div className="mt-3 space-y-2 rounded-md bg-[#eef1f4] p-3">
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-medium">Nouveau statut</span>
-                          <select
-                            className={champ}
-                            value={nouveauStatut}
-                            onChange={(e) => setNouveauStatut(e.target.value as StatutMoyen)}
-                          >
-                            {STATUTS_MOYEN.map((s) => (
-                              <option key={s.valeur} value={s.valeur}>
-                                {s.libelle}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        {besoinIntervention && (
-                          <label className="block">
-                            <span className="mb-1 block text-xs font-medium">Intervention</span>
-                            <select
-                              className={champ}
-                              value={nouvelleIntervention}
-                              onChange={(e) => setNouvelleIntervention(e.target.value)}
-                            >
-                              <option value="">— Choisir —</option>
-                              {ouvertes.map((i) => (
-                                <option key={i.id} value={i.id}>
-                                  n°{numero(i.id)} · {i.libelle}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                      </div>
-                      {besoinIntervention && ouvertes.length === 0 && (
-                        <p className="text-xs text-[#5b6b7c]">Aucune intervention en cours pour l’instant.</p>
-                      )}
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={validerMouvement}
-                          disabled={enCours}
-                          className="rounded-md bg-[#1d3a5f] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
-                        >
-                          Valider
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMoyenEnEdition(null)}
-                          className="rounded-md px-3 py-1.5 text-sm font-semibold text-[#5b6b7c]"
-                        >
-                          Annuler
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {/* ---------- Interventions en cours ---------- */}
-        <div>
-          <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-[#1d3a5f]">
-            Interventions en cours ({ouvertes.length})
-          </h3>
-          {ouvertes.length === 0 ? (
-            <p className="text-sm text-[#5b6b7c]">Aucune intervention en cours.</p>
-          ) : (
-            <ul className="space-y-2">
-              {ouvertes.map((i) => (
-                <li key={i.id} className="rounded-md border border-[#e3e8ee] p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {vue === 'animateur' && (
-                        <span
-                          className="inline-block h-3 w-3 rounded-full"
-                          style={{ backgroundColor: COULEUR_GRAVITE[i.victime.gravite] }}
-                          title={`Gravité : ${i.victime.gravite}`}
-                        />
-                      )}
-                      <span className="font-semibold">
-                        n°{numero(i.id)} · {i.libelle}
-                      </span>
-                      <span className="text-xs text-[#5b6b7c]">depuis {heure(i.ouverteLe)}</span>
-                    </div>
-                    {!desactive && interventionACloturer !== i.id && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInterventionACloturer(i.id);
-                          setMoyenEnEdition(null);
-                          setIssue(ISSUES_INTERVENTION[0]);
-                        }}
-                        className="rounded-md border border-[#5b6b7c] px-3 py-1 text-sm font-semibold text-[#5b6b7c]"
-                      >
-                        Clôturer
-                      </button>
-                    )}
-                  </div>
-
-                  {i.moyensIds.length > 0 ? (
-                    <p className="mt-1 text-sm">Engagé(s) : {i.moyensIds.map(indicatif).join(', ')}</p>
-                  ) : (
-                    <p className="mt-1 text-sm font-semibold text-[#c92a2a]">Aucun moyen engagé</p>
-                  )}
-
-                  {interventionACloturer === i.id && (
-                    <div className="mt-3 space-y-2 rounded-md bg-[#eef1f4] p-3">
-                      <label className="block">
-                        <span className="mb-1 block text-xs font-medium">Issue de l’intervention</span>
-                        <select className={champ} value={issue} onChange={(e) => setIssue(e.target.value)}>
-                          {ISSUES_INTERVENTION.map((texte) => (
-                            <option key={texte} value={texte}>
-                              {texte}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {i.moyensIds.length > 0 && (
-                        <p className="text-xs text-[#5b6b7c]">
-                          Pense ensuite à remettre {i.moyensIds.map(indicatif).join(', ')} en « Disponible ».
-                        </p>
-                      )}
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => validerCloture(i)}
-                          disabled={enCours}
-                          className="rounded-md bg-[#1d3a5f] px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
-                        >
-                          Clôturer l’intervention
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInterventionACloturer(null)}
-                          className="rounded-md px-3 py-1.5 text-sm font-semibold text-[#5b6b7c]"
-                        >
-                          Annuler
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* ---------- Interventions terminées ---------- */}
-        {terminees.length > 0 && (
-          <details>
-            <summary className="cursor-pointer text-sm font-bold uppercase tracking-wide text-[#5b6b7c]">
-              Interventions terminées ({terminees.length})
-            </summary>
-            <ul className="mt-2 space-y-1 text-sm">
-              {terminees.map((i) => (
-                <li key={i.id}>
-                  <span className="font-medium">
-                    n°{numero(i.id)} · {i.libelle}
-                  </span>
-                  <span className="text-[#5b6b7c]">
-                    {' '}
-                    · {i.issue} · à {heure(i.clotureLe)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {blocMoyens}
+        {blocInterventions}
       </div>
-    </section>
+    </div>
   );
 }

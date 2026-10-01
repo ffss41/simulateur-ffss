@@ -227,8 +227,8 @@ export default function CarteSituation({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto rounded-lg border border-[#c9d2dc]">
+    <div className="flex flex-col gap-3 pb-4">
+      <div className="overflow-x-auto border-y border-voile">
         <svg
           viewBox={`0 0 ${plan.largeur} ${plan.hauteur}`}
           className="block w-full min-w-[640px] select-none"
@@ -573,7 +573,7 @@ export default function CarteSituation({
       </div>
 
       {/* Légende */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#5b6b7c]">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-doux">
         {STATUTS_MOYEN.map((s) => (
           <span key={s.valeur} className="inline-flex items-center gap-1">
             <span className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: s.couleur }} />
@@ -593,7 +593,7 @@ export default function CarteSituation({
       </div>
 
       {/* Panneau d'information sous la carte */}
-      <div className="rounded-md bg-[#eef1f4] px-3 py-2 text-sm">
+      <div className="mx-4 rounded-lg bg-voile px-3 py-2.5 text-sm">
         {erreur && <p className="mb-1 text-[#c92a2a]">{erreur}</p>}
 
         {!selection && (
@@ -682,7 +682,7 @@ export default function CarteSituation({
 
       {/* Animations prévues : réservé à l'animateur, avec déclenchement manuel */}
       {vue === 'animateur' && scenographie.etapes.length > 0 && (
-        <details className="rounded-md border border-[#e3e8ee] px-3 py-2 text-sm">
+        <details className="mx-4 rounded-lg border border-trait px-3 py-2 text-sm">
           <summary className="cursor-pointer font-semibold">
             Animations de la carte ({scenographie.etapes.filter((e) => e.jouee).length} / {scenographie.etapes.length}{' '}
             jouées)
