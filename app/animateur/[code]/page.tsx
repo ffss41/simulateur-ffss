@@ -19,7 +19,7 @@ import { TYPES_ANIMATEUR, decrireParticipant, libelleRole } from '../../../lib/t
 import type { Evenement } from '../../../lib/types';
 
 const champ =
-  'w-full rounded-md border border-[#c9d2dc] bg-white px-3 py-2 text-[#1b2733] focus:outline-none focus:ring-2 focus:ring-[#d9480f]';
+  'h-10 w-full rounded-lg border border-[#c3ccd6] bg-white px-3 text-sm font-normal text-encre focus:ring-2 focus:ring-marine focus:outline-none';
 
 export default function PageAnimateur() {
   const params = useParams<{ code: string }>();
@@ -223,82 +223,101 @@ export default function PageAnimateur() {
           </section>
         )}
 
-        <section className="min-w-0 space-y-4" aria-label="Radio">
+        <section className="min-w-0" aria-label="Radio">
           <Journal
             evenements={messagesJournal}
             participants={participants}
             moiId={moiId}
-            messageVide="Le journal est vide. Envoie le premier message pour lancer l’exercice."
-            onRepondre={repondre}
-          />
-
-          <form onSubmit={envoyer} className="space-y-3 rounded-lg bg-white p-4 shadow-sm">
-            <h2 className="font-semibold">Message libre</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {scenario && (
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium">Parler en tant que</span>
-                  <select className={champ} value={role} onChange={(e) => setRole(e.target.value)}>
-                    <option value="">Animateur (moi)</option>
-                    {scenario.acteurs.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nom}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Destinataire</span>
-                <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
-                  <option value="tous">Tous les stagiaires</option>
-                  {stagiaires.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {decrireParticipant(s)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium">Type</span>
-                <select className={champ} value={type} onChange={(e) => setType(e.target.value)}>
-                  {TYPES_ANIMATEUR.map((t) => (
-                    <option key={t.valeur} value={t.valeur}>
-                      {t.libelle}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium">Message</span>
-              <textarea
-                ref={zoneMessage}
-                className={`${champ} min-h-24`}
-                value={texte}
-                onChange={(e) => setTexte(e.target.value)}
-                placeholder="Ex. : Du PC manifestation, personne au sol près de la buvette nord, consciente, saigne du front."
-              />
-            </label>
-            {erreurEnvoi && <p className="text-sm text-[#d9480f]">{erreurEnvoi}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="submit"
-                disabled={envoi || !texte.trim()}
-                className="rounded-md bg-[#d9480f] px-5 py-2.5 font-semibold text-white disabled:opacity-50"
-              >
-                Envoyer
-              </button>
+            titre="Radio · main courante"
+            actions={
               <button
                 type="button"
                 onClick={() => exporterJournal(code, evenements, participants)}
                 disabled={messagesJournal.length === 0}
-                className="rounded-md border border-[#1d3a5f] bg-white px-4 py-2 font-semibold text-[#1d3a5f] disabled:opacity-50"
+                className="h-9 rounded-lg border border-marine px-3 text-sm font-semibold text-marine disabled:opacity-40"
               >
-                Télécharger le journal
+                Main courante PDF
               </button>
-            </div>
-          </form>
+            }
+            messageVide="Aucun message pour l’instant. Démarre l’exercice, puis envoie le premier message."
+            onRepondre={repondre}
+            hauteur="h-[48vh]"
+          >
+            <form onSubmit={envoyer} className="flex flex-col gap-2.5 p-4">
+              <div className={`grid gap-2 ${scenario ? 'sm:grid-cols-2' : ''}`}>
+                {scenario && (
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-doux">
+                    Parler en tant que
+                    <select className={champ} value={role} onChange={(e) => setRole(e.target.value)}>
+                      <option value="">Animateur (moi)</option>
+                      {scenario.acteurs.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.nom}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="flex flex-col gap-1 text-xs font-semibold text-doux">
+                  À
+                  <select className={champ} value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
+                    <option value="tous">Tous les stagiaires</option>
+                    {stagiaires.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {decrireParticipant(s)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type de message">
+                {TYPES_ANIMATEUR.map((t) => (
+                  <button
+                    key={t.valeur}
+                    type="button"
+                    onClick={() => setType(t.valeur)}
+                    aria-pressed={type === t.valeur}
+                    className={`h-8 rounded-full px-3 text-xs font-semibold ${
+                      type === t.valeur ? 'bg-marine text-white' : 'border border-[#c3ccd6] bg-white text-encre'
+                    }`}
+                  >
+                    {t.libelle}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-end gap-2">
+                <label htmlFor="message-animateur" className="sr-only">
+                  Message
+                </label>
+                <textarea
+                  id="message-animateur"
+                  ref={zoneMessage}
+                  rows={2}
+                  className="min-h-11 flex-1 resize-y rounded-lg border border-[#c3ccd6] bg-white px-3 py-2 text-sm text-encre focus:ring-2 focus:ring-marine focus:outline-none"
+                  value={texte}
+                  onChange={(e) => setTexte(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Ctrl+Entrée (ou Cmd+Entrée sur Mac) envoie directement le message
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  placeholder="Message radio… (Ctrl+Entrée pour envoyer)"
+                />
+                <button
+                  type="submit"
+                  disabled={envoi || !texte.trim()}
+                  className="h-11 rounded-lg bg-marine px-5 font-bold text-white disabled:opacity-50"
+                >
+                  Envoyer
+                </button>
+              </div>
+              {erreurEnvoi && <p className="text-sm text-intervention">{erreurEnvoi}</p>}
+            </form>
+          </Journal>
         </section>
 
         {scenario && session && (
