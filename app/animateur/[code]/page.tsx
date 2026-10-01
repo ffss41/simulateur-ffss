@@ -5,7 +5,6 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Chrono from '../../../components/Chrono';
-import GrilleDebriefing from '../../../components/GrilleDebriefing';
 import Journal from '../../../components/Journal';
 import PanneauScenario from '../../../components/PanneauScenario';
 import ProchaineAction from '../../../components/ProchaineAction';
@@ -321,21 +320,15 @@ export default function PageAnimateur() {
         </section>
 
         {scenario && session && (
-          <section className="min-w-0 space-y-4" aria-label="Scénario">
+          <section className="min-w-0" aria-label="Scénario">
             <PanneauScenario
-              scenario={scenario}
-              sessionId={session.id}
-              moiId={moi.id}
-              stagiaires={stagiaires}
-              evenements={evenements}
-            />
-            <GrilleDebriefing
               code={code}
               scenario={scenario}
               sessionId={session.id}
               moiId={moi.id}
-              evenements={evenements}
               participants={participants}
+              stagiaires={stagiaires}
+              evenements={evenements}
             />
           </section>
         )}

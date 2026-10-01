@@ -29,7 +29,7 @@ const NIVEAUX: { valeur: NiveauCritere; actif: string }[] = [
 ];
 
 const champ =
-  'w-full rounded-md border border-[#c9d2dc] bg-white px-3 py-2 text-sm text-[#1b2733] focus:outline-none focus:ring-2 focus:ring-[#1d3a5f]';
+  'w-full rounded-lg border border-[#c3ccd6] bg-white px-3 py-2 text-sm text-encre focus:ring-2 focus:ring-marine focus:outline-none';
 
 export default function GrilleDebriefing({ code, scenario, sessionId, moiId, evenements, participants }: Props) {
   const evaluations = lireEvaluations(evenements);
@@ -75,28 +75,39 @@ export default function GrilleDebriefing({ code, scenario, sessionId, moiId, eve
   const nonEvalues = scenario.criteres.length - compter('acquis') - compter('partiel') - compter('non_acquis');
 
   return (
-    <details key={termine ? 'ouvert' : 'ferme'} open={termine} className="rounded-lg bg-white shadow-sm">
-      <summary className="cursor-pointer select-none p-4">
-        <span className="text-lg font-bold">Grille de débriefing</span>
-        <span className="ml-2 text-sm text-[#5b6b7c]">
-          {compter('acquis')} acquis · {compter('partiel')} partiels · {compter('non_acquis')} non acquis · {nonEvalues}{' '}
-          non évalués
-        </span>
-      </summary>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+          <span className="rounded-full bg-dispo px-2.5 py-1 text-white">{compter('acquis')} acquis</span>
+          <span className="rounded-full bg-[#f2c94c] px-2.5 py-1 text-encre">{compter('partiel')} partiels</span>
+          <span className="rounded-full bg-intervention px-2.5 py-1 text-white">
+            {compter('non_acquis')} non acquis
+          </span>
+          <span className="rounded-full bg-voile px-2.5 py-1 text-doux">{nonEvalues} non évalués</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => exporterDebriefing(code, scenario, evenements, participants, brouillons)}
+          className="h-9 rounded-lg bg-marine px-3 text-sm font-semibold text-white"
+        >
+          Fiche de débriefing PDF
+        </button>
+      </div>
 
-      <div className="space-y-4 border-t border-[#e3e8ee] p-4">
-        <p className="text-sm text-[#5b6b7c]">
-          Tu peux remplir la grille pendant l’exercice ou après. Tout est enregistré automatiquement et reste invisible
-          pour les stagiaires. Clique une deuxième fois sur un niveau pour l’annuler.
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-doux">
+          {termine ? 'L’exercice est terminé : complète la grille avant de la relire avec le stagiaire. ' : ''}Tout est
+          enregistré automatiquement et reste invisible pour les stagiaires. Clique une deuxième fois sur un niveau pour
+          l’annuler.
         </p>
 
-        {erreur && <p className="text-sm text-[#c92a2a]">{erreur}</p>}
+        {erreur && <p className="text-sm text-intervention">{erreur}</p>}
 
-        <ol className="space-y-3">
+        <ol className="flex flex-col gap-3">
           {scenario.criteres.map((c) => {
             const niveauActuel = evaluations.get(c.id)?.niveau ?? null;
             return (
-              <li key={c.id} className="rounded-md border border-[#e3e8ee] p-3">
+              <li key={c.id} className="rounded-lg border border-trait p-3">
                 <p className="font-medium">
                   {c.libelle}
                   {c.delaiMinutes !== undefined && (
@@ -158,15 +169,7 @@ export default function GrilleDebriefing({ code, scenario, sessionId, moiId, eve
             </label>
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={() => exporterDebriefing(code, scenario, evenements, participants, brouillons)}
-          className="rounded-md bg-[#1d3a5f] px-4 py-2 font-semibold text-white"
-        >
-          Télécharger le débriefing
-        </button>
       </div>
-    </details>
+    </div>
   );
 }

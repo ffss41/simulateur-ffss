@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { enregistrerMouvement, infosStatut, moyensEngageables, STATUTS_MOYEN } from '../lib/situation';
-import { calculerScenographie, declencherEtape } from '../lib/carte';
-import type { EtatEtape } from '../lib/carte';
+import { calculerScenographie } from '../lib/carte';
 import { trouverFin, useMaintenant } from '../lib/deroule';
 import type { EtatIntervention, Situation } from '../lib/situation';
 import type {
@@ -77,26 +76,6 @@ const GERBES = [
   { x: 0.75, y: 0.35, couleur: '#ff922b', debut: '0.6s' },
 ];
 
-/** « 2 min après l'envoi de T+14 », « 10 s avant T+34 (chronomètre) »… */
-function decrireDeclencheur(etape: EtatEtape['etape'], scenario: Scenario): string {
-  const minute = scenario.chronologie.find((i) => i.id === etape.declencheur.injection)?.minute;
-  const repere = minute === undefined ? etape.declencheur.injection : `T+${minute}`;
-  const secondes = Math.abs(etape.declencheur.decalageSecondes);
-  const duree =
-    secondes < 60
-      ? `${secondes} s`
-      : secondes % 60 === 0
-        ? `${secondes / 60} min`
-        : `${Math.floor(secondes / 60)} min ${secondes % 60} s`;
-  if (etape.declencheur.decalageSecondes === 0) return `À l’envoi de ${repere}`;
-  if (etape.declencheur.decalageSecondes > 0) return `${duree} après l’envoi de ${repere}`;
-  return `${duree} avant ${repere} (chronomètre)`;
-}
-
-function heureLongue(ms: number): string {
-  return new Date(ms).toLocaleTimeString('fr-FR');
-}
-
 /** Décalages autour d'une intervention, pour ne pas superposer plusieurs moyens */
 const DECALAGES: Position[] = [
   { x: -30, y: -26 },
@@ -151,15 +130,6 @@ export default function CarteSituation({
   const horloge = useMaintenant(!fin);
   const maintenant = fin ? new Date(fin.cree_le).getTime() : horloge;
   const scenographie = calculerScenographie(scenario, plan, evenements, maintenant);
-  const [declenchement, setDeclenchement] = useState<string | null>(null);
-
-  async function declencher(etat: EtatEtape) {
-    setDeclenchement(etat.etape.id);
-    setErreur(null);
-    const probleme = await declencherEtape(sessionId, moiId, etat.etape);
-    if (probleme) setErreur(probleme);
-    setDeclenchement(null);
-  }
 
   const moyens = moyensEngageables(scenario);
   const poste = scenario.moyens.find((m) => m.type === 'poste');
@@ -679,46 +649,6 @@ export default function CarteSituation({
           </div>
         )}
       </div>
-
-      {/* Animations prévues : réservé à l'animateur, avec déclenchement manuel */}
-      {vue === 'animateur' && scenographie.etapes.length > 0 && (
-        <details className="mx-4 rounded-lg border border-trait px-3 py-2 text-sm">
-          <summary className="cursor-pointer font-semibold">
-            Animations de la carte ({scenographie.etapes.filter((e) => e.jouee).length} / {scenographie.etapes.length}{' '}
-            jouées)
-          </summary>
-          <ul className="mt-2 space-y-2">
-            {scenographie.etapes.map((e) => (
-              <li
-                key={e.etape.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e3e8ee] pt-2"
-              >
-                <div>
-                  <p className="font-medium">{e.etape.libelle}</p>
-                  <p className="text-xs text-[#5b6b7c]">
-                    {decrireDeclencheur(e.etape, scenario)} ·{' '}
-                    {e.jouee && e.heure !== null
-                      ? `joué à ${heureLongue(e.heure)}${e.manuelle ? ' (déclenché à la main)' : ''}`
-                      : e.heure !== null
-                        ? `prévu à ${heureLongue(e.heure)}`
-                        : 'en attente du message'}
-                  </p>
-                </div>
-                {!e.jouee && !desactive && (
-                  <button
-                    type="button"
-                    disabled={declenchement !== null}
-                    onClick={() => declencher(e)}
-                    className="rounded-md border border-[#d9480f] px-3 py-1 text-xs font-semibold text-[#d9480f] disabled:opacity-50"
-                  >
-                    {declenchement === e.etape.id ? 'Déclenchement…' : 'Déclencher maintenant'}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }
