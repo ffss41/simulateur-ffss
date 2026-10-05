@@ -25,6 +25,8 @@ type Props = {
   vue: 'animateur' | 'stagiaire';
   /** Exercice terminé : plus de modification possible */
   desactive: boolean;
+  /** Ce qu'il faut afficher : tout, seulement la carte, ou seulement les listes (onglets du téléphone) */
+  parties?: 'tout' | 'carte' | 'listes';
 };
 
 const COULEUR_GRAVITE: Record<CouleurReperage, string> = {
@@ -62,7 +64,17 @@ function Pastille({ statut, suffixe }: { statut: StatutMoyen; suffixe?: string }
   );
 }
 
-export default function TableauSituation({ scenario, sessionId, moiId, evenements, vue, desactive }: Props) {
+export default function TableauSituation({
+  scenario,
+  sessionId,
+  moiId,
+  evenements,
+  vue,
+  desactive,
+  parties = 'tout',
+}: Props) {
+  const avecCarte = parties !== 'listes';
+  const avecListes = parties !== 'carte';
   const situation = lireSituation(scenario, evenements);
   const moyens = moyensEngageables(scenario);
   const ouvertes = situation.interventions.filter((i) => !i.cloturee);
@@ -331,7 +343,7 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
 
   return (
     <div className="flex flex-col gap-4">
-      {disponibles.length === 0 && (
+      {avecListes && disponibles.length === 0 && (
         <p
           role="alert"
           className="rounded-xl border-2 border-intervention bg-[#fff5f5] px-4 py-3 text-sm font-bold text-intervention"
@@ -342,7 +354,11 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
 
       {erreur && <p className="text-sm text-intervention">{erreur}</p>}
 
-      {scenario.plan && (
+      {avecCarte && !scenario.plan && parties === 'carte' && (
+        <p className="rounded-xl border border-trait bg-white p-4 text-sm text-doux">Ce scénario n’a pas de plan.</p>
+      )}
+
+      {avecCarte && scenario.plan && (
         <section className="overflow-hidden rounded-xl border border-trait bg-white">
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <h2 className="text-base font-bold">Plan du dispositif</h2>
@@ -364,10 +380,12 @@ export default function TableauSituation({ scenario, sessionId, moiId, evenement
         </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {blocMoyens}
-        {blocInterventions}
-      </div>
+      {avecListes && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {blocMoyens}
+          {blocInterventions}
+        </div>
+      )}
     </div>
   );
 }
