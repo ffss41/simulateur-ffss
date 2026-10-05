@@ -163,19 +163,18 @@ export default function TableauSituation({
 
           return (
             <li key={m.id} className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-col">
+              {/* Nom, statut et heure les uns sous les autres : rien ne se chevauche, même en colonne étroite */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col items-start gap-1">
                   <span className="font-semibold">{m.indicatif}</span>
+                  <Pastille statut={etat.statut} suffixe={surIntervention ? ` · n°${numero(surIntervention)}` : ''} />
                   {etat.depuis && <span className="text-xs text-doux">depuis {heure(etat.depuis)}</span>}
                 </div>
-                <div className="flex items-center gap-2">
-                  <Pastille statut={etat.statut} suffixe={surIntervention ? ` · n°${numero(surIntervention)}` : ''} />
-                  {!desactive && !enEdition && (
-                    <button type="button" onClick={() => ouvrirEdition(m.id)} className={boutonSecondaire}>
-                      {etat.statut === 'disponible' ? 'Engager' : 'Modifier'}
-                    </button>
-                  )}
-                </div>
+                {!desactive && !enEdition && (
+                  <button type="button" onClick={() => ouvrirEdition(m.id)} className={boutonSecondaire}>
+                    {etat.statut === 'disponible' ? 'Engager' : 'Modifier'}
+                  </button>
+                )}
               </div>
 
               {enEdition && (
@@ -381,7 +380,7 @@ export default function TableauSituation({
       )}
 
       {avecListes && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           {blocMoyens}
           {blocInterventions}
         </div>
