@@ -1,6 +1,16 @@
 import type { Cible, Scenario } from '../scenario';
+import { planFetesBayonne } from '../plans/fetes-bayonne';
 import { planFeteVotive } from '../plans/fete-votive';
+import { planFestivalRives } from '../plans/festival-rives';
+import { planFouleesLoire } from '../plans/foulees-loire';
+import { planQuatorzeJuillet } from '../plans/quatorze-juillet';
+import { planVingtQuatreHeures } from '../plans/vingt-quatre-heures';
+import { fetesBayonneCoordinateur } from './fetes-bayonne-coordinateur';
 import { feteVotiveChefPoste } from './fete-votive-chef-poste';
+import { festivalRivesChefSecteur } from './festival-rives-chef-secteur';
+import { fouleesLoireChefEquipe } from './foulees-loire-chef-equipe';
+import { quatorzeJuilletChefDispositif } from './quatorze-juillet-chef-dispositif';
+import { vingtQuatreHeuresDds } from './vingt-quatre-heures-dds';
 
 /**
  * Catalogue de tous les scénarios disponibles.
@@ -8,7 +18,14 @@ import { feteVotiveChefPoste } from './fete-votive-chef-poste';
  * l'importer ci-dessus, puis l'ajouter dans la liste ci-dessous.
  * Si le scénario a un plan (dossier lib/plans), on l'associe ici.
  */
-export const SCENARIOS: Scenario[] = [{ ...feteVotiveChefPoste, plan: planFeteVotive }];
+export const SCENARIOS: Scenario[] = [
+  { ...fouleesLoireChefEquipe, plan: planFouleesLoire },
+  { ...feteVotiveChefPoste, plan: planFeteVotive },
+  { ...festivalRivesChefSecteur, plan: planFestivalRives },
+  { ...quatorzeJuilletChefDispositif, plan: planQuatorzeJuillet },
+  { ...fetesBayonneCoordinateur, plan: planFetesBayonne },
+  { ...vingtQuatreHeuresDds, plan: planVingtQuatreHeures },
+];
 
 export function trouverScenario(id: string | null | undefined): Scenario | undefined {
   if (!id) return undefined;
@@ -58,6 +75,24 @@ export function verifierScenario(s: Scenario): string[] {
   for (const m of s.moyens) {
     if (m.rattachement && !idsMoyens.has(m.rattachement)) {
       problemes.push(`Moyen « ${m.indicatif} » : rattaché à « ${m.rattachement} », qui n’existe pas.`);
+    }
+  }
+
+  // Associations (scénarios inter-associatifs) : identifiants uniques, couleurs valides, et moyens rattachés à une association connue
+  const associations = s.associations ?? [];
+  doublons(
+    associations.map((a) => a.id),
+    'Associations',
+  );
+  const idsAssociations = new Set(associations.map((a) => a.id));
+  for (const a of associations) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(a.couleur)) {
+      problemes.push(`Association « ${a.nom} » : la couleur « ${a.couleur} » doit être au format #rrggbb.`);
+    }
+  }
+  for (const m of s.moyens) {
+    if (m.association && !idsAssociations.has(m.association)) {
+      problemes.push(`Moyen « ${m.indicatif} » : l’association « ${m.association} » n’existe pas.`);
     }
   }
 

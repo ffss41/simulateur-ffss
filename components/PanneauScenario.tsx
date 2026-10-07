@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ListeAssociations from './ListeAssociations';
 import AnimationsCarte from './AnimationsCarte';
 import GrilleDebriefing from './GrilleDebriefing';
 import { lireEvaluations } from '../lib/debriefing';
@@ -411,16 +412,24 @@ function OrdreDeMission({ scenario }: { scenario: Scenario }) {
         </p>
       </div>
 
+      <ListeAssociations scenario={scenario} titre={titre} />
+
       <div>
         <h3 className={titre}>Moyens</h3>
         <ul className="mt-2 flex flex-col gap-1">
-          {scenario.moyens.map((m) => (
-            <li key={m.id}>
-              <span className="font-semibold">{m.indicatif}</span>{' '}
-              <span className="text-doux">({LIBELLES_TYPE_MOYEN[m.type]})</span>
-              {m.description ? ` · ${m.description}` : ''}
-            </li>
-          ))}
+          {scenario.moyens.map((m) => {
+            const association = scenario.associations?.find((a) => a.id === m.association);
+            return (
+              <li key={m.id}>
+                <span className="font-semibold">{m.indicatif}</span>{' '}
+                <span className="text-doux">
+                  ({LIBELLES_TYPE_MOYEN[m.type]}
+                  {association ? ` · ${association.nom}` : ''})
+                </span>
+                {m.description ? ` · ${m.description}` : ''}
+              </li>
+            );
+          })}
         </ul>
       </div>
 

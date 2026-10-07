@@ -1,5 +1,6 @@
 'use client';
 
+import ListeAssociations from './ListeAssociations';
 import { calculerDimensionnement, LIBELLES_NIVEAU, LIBELLES_TYPE_DPS } from '../lib/dimensionnement';
 import { LIBELLES_TYPE_MOYEN, type Scenario } from '../lib/scenario';
 
@@ -46,15 +47,26 @@ export default function OrdreMissionStagiaire({ scenario }: { scenario: Scenario
         </p>
       </div>
 
+      <ListeAssociations scenario={scenario} titre={titre} />
+
       <div>
         <h3 className={titre}>Tes moyens</h3>
         <ul className="mt-2 flex flex-col gap-2">
           {scenario.moyens.map((m) => {
             const parent = scenario.moyens.find((p) => p.id === m.rattachement);
+            const association = scenario.associations?.find((a) => a.id === m.association);
             return (
-              <li key={m.id} className={`rounded-lg border border-trait p-3 ${parent ? 'ml-4' : ''}`}>
+              <li
+                key={m.id}
+                className={`rounded-lg border border-trait p-3 ${parent ? 'ml-4' : ''}`}
+                style={association ? { borderLeft: `4px solid ${association.couleur}` } : undefined}
+              >
                 <p className="font-semibold">
-                  {m.indicatif} <span className="font-normal text-doux">({LIBELLES_TYPE_MOYEN[m.type]})</span>
+                  {m.indicatif}{' '}
+                  <span className="font-normal text-doux">
+                    ({LIBELLES_TYPE_MOYEN[m.type]}
+                    {association ? ` · ${association.nom}` : ''})
+                  </span>
                 </p>
                 {m.description && <p>{m.description}</p>}
               </li>

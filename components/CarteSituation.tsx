@@ -7,6 +7,7 @@ import { calculerScenographie } from '../lib/carte';
 import { trouverFin, useMaintenant } from '../lib/deroule';
 import type { EtatIntervention, Situation } from '../lib/situation';
 import type {
+  Association,
   CouleurReperage,
   Moyen,
   PlanScenario,
@@ -87,10 +88,31 @@ const DECALAGES: Position[] = [
 
 /** Nom court affiché sur la carte : « É1 », « B2 », « VPSP »… */
 function sigle(m: Moyen): string {
+  if (m.sigle) return m.sigle;
   if (m.type === 'vpsp') return 'VPSP';
   const numero = m.indicatif.match(/\d+/)?.[0] ?? '';
   const lettre = m.type === 'equipe' ? 'É' : m.type === 'binome' ? 'B' : m.indicatif.charAt(0).toUpperCase();
   return `${lettre}${numero}`;
+}
+
+/** Couleur du texte posé sur un fond : noir sur une couleur claire, blanc sur une couleur foncée */
+function texteSur(fond: string): string {
+  const r = parseInt(fond.slice(1, 3), 16);
+  const v = parseInt(fond.slice(3, 5), 16);
+  const b = parseInt(fond.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * v + 0.114 * b > 150 ? '#14202e' : '#ffffff';
+}
+
+/** Petit rond à la couleur de l'association, avec sa lettre, posé sur le coin d'une pastille */
+function BadgeAssociation({ association, x, y }: { association: Association; x: number; y: number }) {
+  return (
+    <g pointerEvents="none">
+      <circle cx={x} cy={y} r={9} fill={association.couleur} stroke="#ffffff" strokeWidth={2} />
+      <text x={x} y={y + 4} textAnchor="middle" fontSize={11} fontWeight={800} fill={texteSur(association.couleur)}>
+        {association.lettre}
+      </text>
+    </g>
+  );
 }
 
 function milieu(a: Position, b: Position): Position {
@@ -132,14 +154,25 @@ export default function CarteSituation({
   const scenographie = calculerScenographie(scenario, plan, evenements, maintenant);
 
   const moyens = moyensEngageables(scenario);
-  const poste = scenario.moyens.find((m) => m.type === 'poste');
+  // Tous les postes de secours du scénario (un seul pour un DPS de petite envergure, plusieurs au-delà)
+  const postes = scenario.moyens.filter((m) => m.type === 'poste');
   const centre: Position = { x: plan.largeur / 2, y: plan.hauteur / 2 };
   const ouvertes = situation.interventions.filter((i) => !i.cloturee);
   // Numéro de chaque intervention, dans l'ordre d'ouverture
   const numero = (id: string) => situation.interventions.findIndex((i) => i.id === id) + 1;
 
   const positionBase = (m: Moyen) => plan.positionsMoyens[m.id] ?? centre;
+  // Association du moyen (scénarios inter-associatifs uniquement)
+  const associations = scenario.associations ?? [];
+  const associationDe = (m: Moyen) => associations.find((a) => a.id === m.association);
   const positionVictime = (i: EtatIntervention) => plan.positionsVictimes[i.id] ?? centre;
+
+  /** Position d'un moyen arrivé à l'hôpital : décalée vers la gauche s'il y en a plusieurs */
+  function positionHopital(m: Moyen): Position {
+    const hopital = plan.hopital?.position ?? plan.pointEvacuation;
+    const rang = moyens.filter((x) => situation.moyens.get(x.id)?.statut === 'evacuation').indexOf(m);
+    return { x: hopital.x - Math.max(0, rang) * 56, y: hopital.y };
+  }
 
   /** Où dessiner un moyen, selon son statut */
   function positionMoyen(m: Moyen): { position: Position; trajet?: [Position, Position] } {
@@ -148,7 +181,10 @@ export default function CarteSituation({
     if (!etat || !intervention) {
       if (etat?.statut === 'evacuation') {
         // Parti vers l'hôpital (en bord de carte), ou vers le point d'évacuation s'il n'y a pas d'hôpital
-        if (plan.hopital) return { position: plan.hopital.position, trajet: [positionBase(m), plan.hopital.position] };
+        if (plan.hopital) {
+          const arrivee = positionHopital(m);
+          return { position: arrivee, trajet: [positionBase(m), arrivee] };
+        }
         const rang = moyens.filter((x) => situation.moyens.get(x.id)?.statut === 'evacuation').indexOf(m);
         const d = DECALAGES[Math.max(0, rang) % DECALAGES.length];
         return { position: { x: plan.pointEvacuation.x + d.x, y: plan.pointEvacuation.y + 16 } };
@@ -165,7 +201,10 @@ export default function CarteSituation({
       return { position: { x: lieu.x + d.x, y: lieu.y + d.y } };
     }
     if (etat.statut === 'evacuation') {
-      if (plan.hopital) return { position: plan.hopital.position, trajet: [lieu, plan.hopital.position] };
+      if (plan.hopital) {
+        const arrivee = positionHopital(m);
+        return { position: arrivee, trajet: [lieu, arrivee] };
+      }
       return { position: milieu(lieu, plan.pointEvacuation), trajet: [lieu, plan.pointEvacuation] };
     }
     return { position: positionBase(m) };
@@ -216,7 +255,7 @@ export default function CarteSituation({
           {/* Zones du site */}
           {plan.zones.map((z) => {
             const style = STYLES_ZONE[z.style];
-            const cx = z.forme === 'rect' ? z.x + z.largeur / 2 : z.x;
+            const cx = z.libelleX ?? (z.forme === 'rect' ? z.x + z.largeur / 2 : z.x);
             const cy =
               z.forme === 'rect'
                 ? z.libelleEn === 'haut'
@@ -372,31 +411,32 @@ export default function CarteSituation({
             );
           })}
 
-          {/* Poste de secours (volontairement sans croix rouge, emblème protégé) */}
-          {poste && (
-            <g>
-              <rect
-                x={positionBase(poste).x - 24}
-                y={positionBase(poste).y - 16}
-                width={48}
-                height={32}
-                rx={4}
-                fill="#1d3a5f"
-                stroke="#ffffff"
-                strokeWidth={2}
-              />
-              <text
-                x={positionBase(poste).x}
-                y={positionBase(poste).y + 6}
-                textAnchor="middle"
-                fontSize={16}
-                fontWeight={800}
-                fill="#ffffff"
-              >
-                PS
-              </text>
-            </g>
-          )}
+          {/* Postes de secours (volontairement sans croix rouge, emblème protégé) */}
+          {postes.map((poste) => {
+            const p = positionBase(poste);
+            const texte = poste.sigle ?? 'PS';
+            const largeur = Math.max(48, texte.length * 12 + 14);
+            const association = associationDe(poste);
+            return (
+              <g key={poste.id}>
+                <title>{association ? `${poste.indicatif} (${association.nom})` : poste.indicatif}</title>
+                <rect
+                  x={p.x - largeur / 2}
+                  y={p.y - 16}
+                  width={largeur}
+                  height={32}
+                  rx={4}
+                  fill="#16324f"
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+                <text x={p.x} y={p.y + 6} textAnchor="middle" fontSize={16} fontWeight={800} fill="#ffffff">
+                  {texte}
+                </text>
+                {association && <BadgeAssociation association={association} x={p.x - largeur / 2} y={p.y - 16} />}
+              </g>
+            );
+          })}
 
           {/* Trajets des moyens en route ou en évacuation */}
           {moyens.map((m) => {
@@ -496,6 +536,7 @@ export default function CarteSituation({
             const couleur = infosStatut(etat?.statut ?? 'disponible').couleur;
             const texte = sigle(m);
             const largeur = Math.max(44, texte.length * 11 + 16);
+            const association = associationDe(m);
             return (
               <g
                 key={m.id}
@@ -503,7 +544,7 @@ export default function CarteSituation({
                 style={{ transform: `translate(${position.x}px, ${position.y}px)` }}
                 role="button"
                 tabIndex={0}
-                aria-label={`${m.indicatif} : ${infosStatut(etat?.statut ?? 'disponible').libelle}`}
+                aria-label={`${m.indicatif}${association ? ` (${association.nom})` : ''} : ${infosStatut(etat?.statut ?? 'disponible').libelle}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelection(choisi ? null : { type: 'moyen', id: m.id });
@@ -536,6 +577,7 @@ export default function CarteSituation({
                 <text x={0} y={5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#ffffff">
                   {texte}
                 </text>
+                {association && <BadgeAssociation association={association} x={-largeur / 2 + 4} y={-12} />}
               </g>
             );
           })}
@@ -543,6 +585,21 @@ export default function CarteSituation({
       </div>
 
       {/* Légende */}
+      {associations.length > 0 && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs font-semibold text-encre">
+          {associations.map((a) => (
+            <span key={a.id} className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold"
+                style={{ backgroundColor: a.couleur, color: texteSur(a.couleur) }}
+              >
+                {a.lettre}
+              </span>
+              {a.nom}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 text-xs text-doux">
         {STATUTS_MOYEN.map((s) => (
           <span key={s.valeur} className="inline-flex items-center gap-1">
@@ -577,8 +634,10 @@ export default function CarteSituation({
         {moyenChoisi && (
           <div className="space-y-2">
             <p>
-              <span className="font-semibold">{moyenChoisi.indicatif}</span> ·{' '}
-              {infosStatut(situation.moyens.get(moyenChoisi.id)?.statut ?? 'disponible').libelle}
+              <span className="font-semibold">{moyenChoisi.indicatif}</span>
+              {associationDe(moyenChoisi) && (
+                <span className="text-doux"> ({associationDe(moyenChoisi)?.nom})</span>
+              )} · {infosStatut(situation.moyens.get(moyenChoisi.id)?.statut ?? 'disponible').libelle}
             </p>
             {!desactive && (
               <>

@@ -31,13 +31,16 @@ export type OrdreMission = {
 
 /* ---------- Bloc 3 : moyens ---------- */
 
-export type TypeMoyen = 'secteur' | 'poste' | 'equipe' | 'binome' | 'vpsp' | 'lat' | 'autre';
+export type TypeMoyen =
+  'dispositif' | 'secteur' | 'poste' | 'equipe' | 'binome' | 'equipier' | 'vpsp' | 'lat' | 'autre';
 
 export const LIBELLES_TYPE_MOYEN: Record<TypeMoyen, string> = {
+  dispositif: 'Dispositif',
   secteur: 'Secteur',
   poste: 'Poste de secours',
   equipe: 'Équipe',
   binome: 'Binôme',
+  equipier: 'Équipier',
   vpsp: 'VPSP',
   lat: 'LAT',
   autre: 'Autre',
@@ -53,6 +56,29 @@ export type Moyen = {
   description?: string;
   /** id du moyen auquel celui-ci est rattaché (ex. une équipe rattachée à un poste) */
   rattachement?: string;
+  /** Nom court affiché sur la carte (ex. « B1 », « SAM ») ; calculé automatiquement s'il est absent */
+  sigle?: string;
+  /** id de l'association à laquelle appartient le moyen (scénarios inter-associatifs) ; vide = moyen commun */
+  association?: string;
+};
+
+/* ---------- Associations (scénarios inter-associatifs, facultatif) ---------- */
+
+export type Association = {
+  /** Identifiant unique dans le scénario, ex. « alpha » */
+  id: string;
+  /** Ex. : « Association Alpha » */
+  nom: string;
+  /** Lettre affichée dans la pastille de la carte, ex. « A » */
+  lettre: string;
+  /** Couleur de l'association sur la carte et dans les listes (format #rrggbb) */
+  couleur: string;
+  /** Ex. : « Chef de dispositif Alpha » */
+  responsable: string;
+  /** Zone tenue par l'association, ex. « Grand Bayonne et place de la Liberté » */
+  zone: string;
+  /** Ex. : « 48 intervenants, 2 postes, 2 équipes mobiles, 1 VPSP » */
+  effectif?: string;
 };
 
 /* ---------- Bloc 4 : rôles joués par l'animateur ---------- */
@@ -153,6 +179,8 @@ type ZoneCommune = {
   style: StyleZone;
   /** Où écrire le nom de la zone (au centre par défaut) */
   libelleEn?: 'centre' | 'haut';
+  /** Position horizontale du nom, si le centre est masqué (ex. un pont qui traverse un quai) */
+  libelleX?: number;
 };
 
 export type ZonePlan =
@@ -252,6 +280,11 @@ export type Scenario = {
 
   /* Débriefing */
   criteres: Critere[];
+
+  /* Associations engagées (scénarios inter-associatifs, facultatif) */
+  associations?: Association[];
+  /** Titre de la liste des groupes dans l'ordre de mission (« Associations engagées » par défaut, ex. « Zones de coordination ») */
+  titreAssociations?: string;
 
   /* Plan schématique du site (facultatif) */
   plan?: PlanScenario;

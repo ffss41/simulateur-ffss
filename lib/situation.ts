@@ -32,7 +32,7 @@ export const ISSUES_INTERVENTION = [
 ] as const;
 
 /** Types de moyens que l'on peut engager (le poste et les LAT restent en place). */
-const TYPES_ENGAGEABLES: Moyen['type'][] = ['equipe', 'binome', 'vpsp'];
+const TYPES_ENGAGEABLES: Moyen['type'][] = ['equipe', 'binome', 'equipier', 'vpsp'];
 
 export function moyensEngageables(scenario: Scenario): Moyen[] {
   return scenario.moyens.filter((m) => TYPES_ENGAGEABLES.includes(m.type));

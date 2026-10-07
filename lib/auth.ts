@@ -16,12 +16,19 @@ export type EtatConnexion = {
 };
 
 async function verifierAnimateur(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('sim_est_animateur');
-  if (error) {
-    console.error(error);
-    return false;
+  // Deux essais : juste après l'ouverture de la page ou le réveil de l'ordinateur,
+  // la session est parfois en cours de renouvellement et la première demande échoue.
+  for (let essai = 1; essai <= 2; essai++) {
+    const { data, error } = await supabase.rpc('sim_est_animateur');
+    if (!error) return data === true;
+    if (essai === 2) {
+      // Simple avertissement (et non une erreur) : l'écran affiche déjà « Se connecter » dans ce cas
+      console.warn('Vérification du rôle animateur impossible :', error.message || error.code || error);
+      return false;
+    }
+    await new Promise((resoudre) => setTimeout(resoudre, 800));
   }
-  return data === true;
+  return false;
 }
 
 /** Qui est connecté, et a-t-il le droit d'animer ? Se met à jour à chaque connexion ou déconnexion. */
