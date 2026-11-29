@@ -1,0 +1,77 @@
+/* ===== Écran d'attente / accès refusé ===== */
+.admin-centre {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.carte-connexion {
+  background: white;
+  padding: 32px;
+  border-radius: 14px;
+  border: 1px solid #e3e8f1;
+  width: 100%;
+  max-width: 420px;
+}
+
+.carte-connexion h1 {
+  color: var(--bleu-fonce);
+  margin-top: 0;
+  font-size: 1.6rem;
+}
+
+.erreur {
+  color: var(--rouge);
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* ===== Contenu des pages du planning ===== */
+.admin-contenu {
+  padding: 32px 40px 48px;
+}
+
+@media (max-width: 700px) {
+  .admin-contenu {
+    padding: 20px 14px 32px;
+  }
+}
+
+/* Dans l'espace responsables, le tableau du planning prend toute la largeur */
+.admin-contenu .tp {
+  width: 100%;
+}
+
+/* ===== Tableau de bord ===== */
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.tuile {
+  background: white;
+  border-radius: 14px;
+  padding: 22px;
+  border: 1px solid #e3e8f1;
+  display: block;
+}
+
+.tuile:hover {
+  box-shadow: 0 4px 14px rgba(26, 46, 92, 0.08);
+}
+
+.tuile .chiffre {
+  font-family: var(--font-barlow), sans-serif;
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--bleu-fonce);
+}
+
+.tuile .legende {
+  color: #5b6576;
+  font-weight: 600;
+}

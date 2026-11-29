@@ -1,14 +1,34 @@
-@import 'tailwindcss';
+@import "tailwindcss";
+
+/* ===== Couleurs de la FFSS (relevées sur le logo) ===== */
+:root {
+  --ffss-marine: #243e79;
+  --ffss-marine-fonce: #1a2e5c;
+  --ffss-jaune: #ffca08;
+  --ffss-rouge: #ed1b24;
+  --fond-page: #f4f6fa;
+  --bordure: #dfe4ee;
+  --background: #ffffff; /* fond des cartes, utilisé par les colonnes figées des tableaux */
+  --foreground: #1e293b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-titre: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+
+  /* Les boutons et liens "bleus" de tous les écrans prennent le bleu marine FFSS */
+  --color-blue-600: #2d4c93;
+  --color-blue-700: #243e79;
+  --color-blue-800: #1a2e5c;
+}
 
 /* =====================================================================
-   Direction artistique « salle de commandement » — simulateur FFSS 41
-   Ces couleurs et polices sont utilisables partout avec Tailwind :
-   bg-nuit, text-marine, border-trait, font-mono…
+   Simulateur de commandement : couleurs « salle de commandement »
+   (bg-nuit, text-marine, border-trait, font-mono…)
    ===================================================================== */
-
 @theme {
-  /* Polices : IBM Plex Sans pour le texte, IBM Plex Mono pour l'opérationnel (T+, codes, n°) */
-  --font-sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
 
   /* Structure */
@@ -33,14 +53,108 @@
   --color-indispo: #5b6b7c;
 }
 
-html,
-body {
-  background: var(--color-fond);
-  color: var(--color-encre);
-  font-family: var(--font-sans);
+@layer base {
+  /* Bordures grises discrètes partout (au lieu de la couleur du texte) */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--bordure);
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--fond-page);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Chaque écran devient une carte blanche */
+  main {
+    background: #ffffff;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+    margin: 1.5rem 1rem;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-titre);
+    color: var(--ffss-marine);
+  }
+  h1 {
+    font-weight: 700;
+  }
+
+  a {
+    color: var(--ffss-marine);
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    color: var(--ffss-marine-fonce);
+  }
+
+  /* Tableaux */
+  thead tr {
+    background: #eef2f9;
+  }
+  th {
+    color: var(--ffss-marine);
+    font-weight: 600;
+  }
+  tbody tr {
+    transition: background-color 0.12s;
+  }
+  tbody tr:hover {
+    background: #f7f9fd;
+  }
+
+  /* Champs de saisie */
+  input,
+  select,
+  textarea {
+    background: #ffffff;
+    border-radius: 0.5rem;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: 2px solid var(--ffss-marine);
+    outline-offset: 1px;
+  }
+
+  /* Boutons */
+  button {
+    cursor: pointer;
+    border-radius: 0.5rem;
+    transition: filter 0.12s, background-color 0.12s;
+  }
+  button:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  summary {
+    cursor: pointer;
+  }
 }
 
-/* Les chiffres gardent tous la même largeur : le chronomètre ne « danse » pas */
-.font-mono {
-  font-variant-numeric: tabular-nums;
+/* ===== Impression : pas de fond, pas d'ombre ===== */
+@media print {
+  body {
+    background: #ffffff;
+  }
+  main {
+    box-shadow: none;
+    margin: 0;
+    border-radius: 0;
+  }
+  thead tr {
+    background: none;
+  }
 }

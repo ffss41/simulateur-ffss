@@ -1,28 +1,28 @@
-import type { Metadata, Viewport } from 'next';
-import type { ReactNode } from 'react';
+import type { Metadata } from "next";
+import { Barlow, Public_Sans } from "next/font/google";
+import "./globals.css";
+import MenuLateral from "@/components/MenuLateral";
+import MasquerSurPlanning from "@/components/MasquerSurPlanning";
 
-// Polices hébergées avec le site (aucun appel à Google : plus rapide et plus respectueux de la vie privée)
-import '@fontsource/ibm-plex-sans/latin-400.css';
-import '@fontsource/ibm-plex-sans/latin-500.css';
-import '@fontsource/ibm-plex-sans/latin-600.css';
-import '@fontsource/ibm-plex-sans/latin-700.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
-import '@fontsource/ibm-plex-mono/latin-600.css';
-import './globals.css';
+const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
+const barlow = Barlow({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-barlow" });
 
 export const metadata: Metadata = {
-  title: 'Simulateur de commandement · FFSS 41',
-  description: 'Entraînement des responsables de dispositifs prévisionnels de secours, du chef d’équipe au DDS.',
+  title: "FFSS 41",
+  description: "Logiciel de la FFSS 41 : planning des DPS, formations, géolocalisation et simulateur",
 };
 
-export const viewport: Viewport = {
-  themeColor: '#0f1e2e',
-};
-
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
-      <body className="font-sans antialiased">{children}</body>
+    <html lang="fr" className={`${publicSans.variable} ${barlow.variable}`}>
+      <body>
+        <div className="flex min-h-screen flex-wrap items-stretch">
+          <MasquerSurPlanning>
+            <MenuLateral />
+          </MasquerSurPlanning>
+          <div className="min-w-0 flex-[999_1_560px] pb-8">{children}</div>
+        </div>
+      </body>
     </html>
   );
 }

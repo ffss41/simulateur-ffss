@@ -1,0 +1,96 @@
+/* =========================================================
+   Styles communs du planning (ancien app/globals.css)
+   Tout est limité à la zone .planning-zone pour ne pas
+   modifier l'apparence du logiciel des formations.
+   ========================================================= */
+
+:root {
+  /* Couleurs du logo FFSS (même palette que tout le logiciel) */
+  --bleu: #243e79;
+  --bleu-fonce: #1a2e5c;
+  --jaune: #ffca08;
+  --rouge: #d62828;
+  --vert: #2e9e44;
+  --orange: #f4a100;
+  --gris: #f4f6fa;
+  --texte: #1e293b;
+}
+
+.planning-zone {
+  min-height: 100vh;
+  background: var(--gris);
+  color: var(--texte);
+  font-family: var(--font-public-sans), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+/* Remet les réglages "normaux" du navigateur que Tailwind efface
+   (titres, paragraphes, liens, champs) — sans écraser les styles du planning */
+:where(.planning-zone) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.planning-zone) :where(h1, h2, h3) {
+  font-family: var(--font-barlow), sans-serif;
+  font-weight: 700;
+  color: var(--bleu-fonce);
+}
+
+:where(.planning-zone) h1 {
+  font-size: 2em;
+  margin: 0.67em 0;
+}
+
+:where(.planning-zone) h2 {
+  font-size: 1.5em;
+  margin: 0.83em 0;
+}
+
+:where(.planning-zone) h3 {
+  font-size: 1.17em;
+  margin: 1em 0;
+}
+
+:where(.planning-zone) p {
+  margin: 1em 0;
+}
+
+:where(.planning-zone) small {
+  font-size: 80%;
+}
+
+:where(.planning-zone) :where(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  border: 1px solid #ccc;
+  padding: 6px 8px;
+}
+
+/* Le logiciel des formations transforme <main> en carte blanche : pas dans le planning */
+:where(.planning-zone) main {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* Pas de surlignage des lignes au survol dans le tableau du planning */
+:where(.planning-zone) .tp tbody tr:hover,
+:where(.planning-zone) .tp thead tr {
+  background: none;
+}
+
+/* ===== Boutons de l'ancien globals.css ===== */
+.planning-zone .bouton {
+  display: block;
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: white;
+  background: var(--bleu);
+  border: none;
+  cursor: pointer;
+}
+
+.planning-zone .bouton.rouge {
+  background: var(--rouge);
+}
